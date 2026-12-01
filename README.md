@@ -397,6 +397,7 @@ Agent 是可独立执行子任务的专项角色，由 workflow skill 按需调�
 | `standards-reviewer` | 编码规范审查：命名、风格、宏使用、锁原语 |
 | `magical-prompt-reviewer` | 契约与信任链审查：变更引入的契约破坏和信任链断裂 |
 | `review-critic` | 对抗性验证：对候选 finding 寻找反证，驳回误报 |
+| `design-*`（8 个） | 无上下文设计评审：由 `workflow-design-review` 在 design.md 批准前分阶段派发 |
 
 ### Commands（用户触发）
 
