@@ -46,6 +46,7 @@ description: 系统设计。当 proposal.md 的需求章节已完整，需要建
 6. **推荐不等于批准**：把方案和 §5 的待决项交给用户，确认后才写为已批准内容。用户提出的设计同样检查风险，不直接附和。实现与测试阶段复用已批准计划；契约冲突或范围变化返回受影响的设计决定，不把旧批准扩展到新行为。
 7. **批准后定稿**：更新 §5 各项状态，删除「推荐」「待确认」等候选措辞，头部 `状态` 改为 `Approved`。
 8. **深模块检查**：方案新增模块、拆分或合并模块、改变模块职责，或新增、修改调用方可见的接口时，先读取 [bp-component-design/reference/deep-modules.md](../bp-component-design/reference/deep-modules.md)，按其「设计讨论的记录」写入 §4.4，按其「选择测试接点」写入 §7。只改模块内部实现、接口不变时，在 §4.4 写一行「深模块检查：不适用，<理由>」，不能省略。
+9. **高风险设计先评审**：方案命中 [workflow-code-review](../workflow-code-review/SKILL.md) 档位表中 `strict` 的高风险条件，或用户要求评审设计时，交用户批准前调用 [workflow-design-review](../workflow-design-review/SKILL.md)，把其 `summary.md` 的结论和处理建议随方案一并交给用户；未命中时不调用。
 
 ## 按需参考
 
