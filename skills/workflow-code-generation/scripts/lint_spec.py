@@ -8,7 +8,8 @@
   要求 1~3 章存在且有实质内容；不适用的章节必须显式标 `N/A`。
   （第 4 章起是知识影响与参考资料，不在此校验范围。）
 - **design.md**：用 `--phase design-code` 要求 4~9 章存在且有实质内容
-  （design 沿用旧 spec 全局章节号 4~9）。
+  （design 沿用旧 spec 全局章节号 4~9）；§4.4 改动清单至少一行，
+  每行写文件和参照实现（无同类实现时写「无，已查 …」）。
 - **Quick Draft**：要求 问题 / 目标 / 整体方案 / 验收标准 四节有实质内容。
 
 「实质内容」判定：对照生成用模板（默认随框架仓库定位，可用 `--template` 覆盖），
@@ -46,6 +47,9 @@ HEADING_RE = re.compile(r"^#{1,6}\s")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 # 单独成行的占位词不算实质内容
 PLACEHOLDER_RE = re.compile(r"^(?:todo|tbd|xxx|待补充|待填写|待定)$", re.IGNORECASE)
+# §4.4 改动清单：表格单元格分隔符（跳过转义竖线）与空值写法
+CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
+BLANK_CELLS = {"", "-", "—", "n/a", "na", "暂无"}
 
 PHASE_CHAPTERS = {
     "design": (1, 2, 3),
@@ -145,6 +149,83 @@ def has_substance(body: str, template: set[str] | None) -> bool:
     return False
 
 
+def split_cells(row: str) -> list[str]:
+    """表格行切成单元格；转义竖线 `\\|` 不算分隔符。"""
+    return [c.strip() for c in CELL_SPLIT_RE.split(row.strip().strip("|"))]
+
+
+def is_blank_cell(cell: str) -> bool:
+    """单元格为空或只有占位（`-`、`N/A`、TODO 等）。"""
+    value = cell.strip("` ").strip()
+    return value.lower() in BLANK_CELLS or bool(PLACEHOLDER_RE.match(value))
+
+
+def change_table_errors(chapter4: str, template: set[str] | None) -> list[str]:
+    """§4.4 改动清单：至少一行真实改动，每行写文件和参照实现。"""
+    if chapter4.strip().startswith("N/A"):
+        return []
+    body = quick_section_bodies(chapter4).get("实现要点")
+    if body is None:
+        return ["缺少「### 4.4 实现要点」小节"]
+    # 跳过模板引导语和「深模块检查」行后，首行写 N/A 视为整节不适用
+    first = next(
+        (
+            line.strip()
+            for line in body.splitlines()
+            if line.strip()
+            and not HEADING_RE.match(line)
+            and not (template is not None and line.strip() in template)
+            and not line.strip().startswith("深模块检查")
+        ),
+        "",
+    )
+    if first.startswith("N/A"):
+        return []
+    lines = [line.strip() for line in body.splitlines()]
+    header_at = next(
+        (
+            i
+            for i, line in enumerate(lines)
+            if line.startswith("|") and "参照实现" in line
+        ),
+        None,
+    )
+    columns = [] if header_at is None else split_cells(lines[header_at])
+    if "文件" not in columns or "参照实现" not in columns:
+        return [
+            "§4.4 缺少改动清单表格（列：文件 / 符号 / 改动 / 落点 / 参照实现）；"
+            "整节不适用时在 §4.4 首行写 N/A"
+        ]
+    file_at, ref_at = columns.index("文件"), columns.index("参照实现")
+
+    rows: list[str] = []
+    for line in lines[header_at + 1:]:
+        if not line.startswith("|"):  # 表格到此结束
+            break
+        is_example = template is not None and line in template
+        if set(line) <= set("|-: ") or is_example:
+            continue  # 分隔行、模板示例行
+        rows.append(line)
+    if not rows:
+        return ["§4.4 改动清单没有填写改动行（模板示例行不算）"]
+
+    errors: list[str] = []
+    for row in rows:
+        cells = split_cells(row)
+        path = cells[file_at] if file_at < len(cells) else ""
+        ref = cells[ref_at] if ref_at < len(cells) else ""
+        if is_blank_cell(path):
+            errors.append(f"§4.4 改动清单有行缺少文件：{row}")
+            path = ""
+        no_ref = is_blank_cell(ref) or ref.strip("` ").startswith(("无", "暂无"))
+        if no_ref and "已查" not in ref:
+            errors.append(
+                f"§4.4 改动清单「{path or row}」缺少参照实现；"
+                "确无同类实现时写「无，已查 <搜索范围>」"
+            )
+    return errors
+
+
 def lint(text: str, phase: str, template_text: str | None) -> list[str]:
     """返回 ERROR 列表。状态非法 / 章节缺失 / 章节仅有占位均报错。"""
     errors: list[str] = []
@@ -174,6 +255,12 @@ def lint(text: str, phase: str, template_text: str | None) -> list[str]:
             errors.append(
                 f"第 {number} 章仅有模板占位，未填写实质内容（不适用请显式标 N/A）"
             )
+    if (
+        phase == "design-code"
+        and 4 in chapters
+        and has_substance(chapters[4], template)
+    ):
+        errors.extend(change_table_errors(chapters[4], template))
     return errors
 
 

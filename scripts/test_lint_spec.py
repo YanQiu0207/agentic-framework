@@ -56,6 +56,11 @@ FILLED_DESIGN = """# Design: 缓存层
 ## 4. 设计方案
 引入两级缓存，本地 LRU + Redis。
 
+### 4.4 实现要点
+| 文件 | 符号 | 改动 | 落点 | 参照实现 |
+| --- | --- | --- | --- | --- |
+| `cache/local.py` | `LocalCache` | 新增 | 紧跟 `RedisCache` 之后 | `cache/redis.py:12` `RedisCache` |
+
 ## 5. 备选方案
 N/A - 本需求不适用
 
@@ -105,6 +110,75 @@ class LintSpecTest(unittest.TestCase):
         self.assertEqual(
             [], lint_spec.lint(FILLED_DESIGN, "design-code", DESIGN_TEMPLATE)
         )
+
+    def test_design_change_table_required(self) -> None:
+        """§4.4 只写散文、没有改动清单表格时拦下。"""
+        design = FILLED_DESIGN.replace(
+            FILLED_DESIGN[FILLED_DESIGN.index("| 文件") : FILLED_DESIGN.index("## 5.")],
+            "修改相关模块。\n\n",
+        )
+        errors = lint_spec.lint(design, "design-code", DESIGN_TEMPLATE)
+        self.assertTrue(any("缺少改动清单表格" in e for e in errors), errors)
+
+    def test_design_change_table_template_row_not_counted(self) -> None:
+        """只保留模板示例行等于没填。"""
+        example = next(
+            line.strip()
+            for line in DESIGN_TEMPLATE.splitlines()
+            if line.startswith("| `path/to/file`")
+        )
+        design = FILLED_DESIGN.replace(
+            "| `cache/local.py` | `LocalCache` | 新增 | 紧跟 `RedisCache` 之后 | `cache/redis.py:12` `RedisCache` |",
+            example,
+        )
+        errors = lint_spec.lint(design, "design-code", DESIGN_TEMPLATE)
+        self.assertTrue(any("没有填写改动行" in e for e in errors), errors)
+
+    def test_design_change_row_needs_reference(self) -> None:
+        """参照实现为空或只写「无」不写搜索范围时拦下；写明「已查」放行。"""
+        row = "| `cache/local.py` | `LocalCache` | 新增 | 紧跟 `RedisCache` 之后 | {} |"
+        current = row.format("`cache/redis.py:12` `RedisCache`")
+        for ref in ("", "无", "`无`", "-", "—", "N/A", "TODO", "暂无"):
+            design = FILLED_DESIGN.replace(current, row.format(ref))
+            errors = lint_spec.lint(design, "design-code", DESIGN_TEMPLATE)
+            self.assertTrue(any("缺少参照实现" in e for e in errors), (ref, errors))
+        design = FILLED_DESIGN.replace(current, row.format("无，已查 `cache/` 全目录"))
+        self.assertEqual([], lint_spec.lint(design, "design-code", DESIGN_TEMPLATE))
+
+    def test_design_change_row_placeholder_file_rejected(self) -> None:
+        """文件列只写 `-` 等占位时拦下。"""
+        design = FILLED_DESIGN.replace("| `cache/local.py` |", "| - |")
+        errors = lint_spec.lint(design, "design-code", DESIGN_TEMPLATE)
+        self.assertTrue(any("缺少文件" in e for e in errors), errors)
+
+    def test_design_change_row_escaped_pipe(self) -> None:
+        """单元格内的转义竖线不打乱列位置。"""
+        row = "| `cache/local.py` | `LocalCache` | 新增 | `a \\| b` 之后 | {} |"
+        current = "| `cache/local.py` | `LocalCache` | 新增 | 紧跟 `RedisCache` 之后 | `cache/redis.py:12` `RedisCache` |"
+        design = FILLED_DESIGN.replace(current, row.format(""))
+        errors = lint_spec.lint(design, "design-code", DESIGN_TEMPLATE)
+        self.assertTrue(any("缺少参照实现" in e for e in errors), errors)
+        design = FILLED_DESIGN.replace(current, row.format("`cache/redis.py:12`"))
+        self.assertEqual([], lint_spec.lint(design, "design-code", DESIGN_TEMPLATE))
+
+    def test_design_change_table_na_allowed(self) -> None:
+        """§4.4 显式标 N/A 时不要求改动清单。"""
+        design = FILLED_DESIGN.replace(
+            FILLED_DESIGN[FILLED_DESIGN.index("| 文件") : FILLED_DESIGN.index("## 5.")],
+            "N/A - 本需求不适用：只调整配置值。\n\n",
+        )
+        self.assertEqual([], lint_spec.lint(design, "design-code", DESIGN_TEMPLATE))
+        # 保留模板引导语、先写深模块检查行时，N/A 仍然生效
+        guidance = next(
+            line.strip()
+            for line in DESIGN_TEMPLATE.splitlines()
+            if line.startswith("> 写到实现者")
+        )
+        design = FILLED_DESIGN.replace(
+            FILLED_DESIGN[FILLED_DESIGN.index("| 文件") : FILLED_DESIGN.index("## 5.")],
+            f"{guidance}\n\n深模块检查：不适用，接口不变。\n\nN/A - 只调整配置值。\n\n",
+        )
+        self.assertEqual([], lint_spec.lint(design, "design-code", DESIGN_TEMPLATE))
 
     def test_design_missing_chapter_fails_design_code(self) -> None:
         design = FILLED_DESIGN.replace("## 9. 参考资料（design）\nRedis 文档。\n", "")

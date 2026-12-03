@@ -45,7 +45,7 @@ python scripts/lint_skill_graph.py --graph  # 输出引用图，交 LLM 判语�
 # 以下三道门随 workflow-code-generation skill 分发（skills/workflow-code-generation/scripts/）
 python skills/workflow-code-generation/scripts/lint_task_deps.py <tasks.md> # tasks.md 依赖与必填字段
 python skills/workflow-code-generation/scripts/lint_spec.py <proposal.md> --phase design|code  # proposal 章节完整性门（1~3 章）
-python skills/workflow-code-generation/scripts/lint_spec.py <design.md> --phase design-code  # design 章节完整性门（4~9 章）
+python skills/workflow-code-generation/scripts/lint_spec.py <design.md> --phase design-code  # design 章节完整性门（4~9 章，含 §4.4 改动清单的文件与参照实现列）
 python skills/workflow-code-generation/scripts/check_delivery.py --tasks <tasks.md> --spec <spec.md> --review-report <review-report.json>  # 交付门
 ```
 

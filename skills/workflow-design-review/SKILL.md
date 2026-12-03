@@ -13,7 +13,7 @@ description: 设计评审。design.md 写完、交用户批准前，派不继承
 
 ## 适用条件
 
-- `workflow-system-design` 底线第 9 条命中时调用：方案命中 [workflow-code-review](../workflow-code-review/SKILL.md) 档位表中 `strict` 的高风险条件，或用户要求评审设计。
+- `workflow-system-design` 底线第 11 条命中时调用：方案命中 [workflow-code-review](../workflow-code-review/SKILL.md) 档位表中 `strict` 的高风险条件，或用户要求评审设计。
 - 用户直接要求评审某份设计文档时使用。
 - 一次完整评审约派出 10 个评审员，耗时约 20 分钟；低风险设计不调用。
 
@@ -78,4 +78,4 @@ description: 设计评审。design.md 写完、交用户批准前，派不继承
 
 - 不修改目标文档。把 `summary.md` 的结论和行动项连同设计一起交给用户；用户决定后，再由调用方修改设计。
 - 用户要求复审时，只重跑受修改影响的阶段，每个阶段最多复审一次。
-- 评审不能代替测试和用户批准，`workflow-system-design` 底线第 6 条照常适用。
+- 评审不能代替测试和用户批准，`workflow-system-design` 底线第 8 条照常适用。
