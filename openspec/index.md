@@ -61,3 +61,4 @@ Agentic Engineering Framework 以一个 Shared Core 支撑两个独立生命周�
 
 - Agent 实验评测与 Review 首例（含四个经典 Bug 的普通组、standard 与 strict 实评）：[agent-evaluation](specs/backend/engineering/tech/agent-evaluation.md)
 - Review 效果评测方法：[SWR-Bench 与 SWE-PRBench](specs/backend/engineering/tech/external-reference-review-evaluation-methods.md)
+- design.md 模板 A/B 评测：改动清单结构验证、G 规则采纳、H/I 反噬结论与单臂方差教训：[design-template-ab-eval](specs/backend/engineering/tech/design-template-ab-eval.md)
