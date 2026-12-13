@@ -9,7 +9,7 @@
 - [知识目录决策 ADR 002](backend/engineering/tech/adr/002-unify-project-knowledge-layout.md)
 - [软连接安装决策 ADR 001](backend/engineering/tech/adr/001-use-symlink-based-installation.md)
 - [质量门结构化证据 ADR 003](backend/engineering/tech/adr/003-quality-gate-evidence.md)
-- [安装器模块知识](backend/framework/install-agentic-framework/overview.md)
+- [安装器模块知识](backend/framework/install-agentic-framework/overview.md) · [能力包只读查询验证地图](backend/framework/install-agentic-framework/verification.md)
 - [Tooling 控制流模块知识](backend/framework/workflow-control/overview.md)
 - [质量门模块知识](backend/framework/quality-gates/overview.md)
 - [知识管理实现模块知识](backend/framework/knowledge-management/overview.md)

@@ -136,6 +136,107 @@ def link_directory(link: Path, target: Path) -> None:
         raise AssertionError(result.stderr.decode(locale.getencoding(), "replace"))
 
 
+class DispatchBudgetTest(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "tasks.md"
+        self.tasks = tasks_text(
+            {1: "进行中", 2: "未开始", 3: "未开始"}, {1: [], 2: [], 3: []}
+        )
+
+    def command(self, *args, expected=0):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch("sys.stdout", out), mock.patch("sys.stderr", err):
+            code = workflow_control.main(
+                [str(self.path), "--governance-profile", "tooling", *args]
+            )
+        self.assertEqual(expected, code, err.getvalue())
+        return err.getvalue() if expected else json.loads(out.getvalue())
+
+    def test_shared_slots_rechecked_on_write_and_recovery(self) -> None:
+        self.path.write_text("- dispatch_max_in_flight: 2\n" + self.tasks, encoding="utf-8")
+        self.assertEqual([2], self.command("dispatchable"))
+        self.assertEqual(
+            ["inspect", "dispatch", "wait"], [row["action"] for row in self.command("recover")]
+        )
+        self.command("event", "2", "start", "--write")
+        before = self.path.read_bytes()
+        self.assertEqual([], self.command("dispatchable"))
+        self.assertEqual("wait", self.command("recover")[2]["action"])
+        for args in ([], ["--write"]):
+            self.assertIn("在途", self.command("event", "3", "start", *args, expected=2))
+        self.assertEqual(before, self.path.read_bytes())
+        self.command("event", "2", "quality_passed", "--write")
+        self.assertEqual([], self.command("dispatchable"))
+        self.command("event", "2", "merge_success", "--write")
+        self.assertEqual([3], self.command("dispatchable"))
+
+    def test_deadline_stops_starts_and_retry_not_completion(self) -> None:
+        self.path.write_text("- dispatch_deadline_unix: 1\n" + self.tasks, encoding="utf-8")
+        before = self.path.read_bytes()
+        self.assertEqual([], self.command("dispatchable"))
+        self.assertEqual(
+            ["inspect", "wait", "wait"], [row["action"] for row in self.command("recover")]
+        )
+        with mock.patch.object(workflow_control.runtime_workflow, "record_task_control") as record:
+            for task, event in (("1", "failure"), ("2", "start")):
+                error = self.command(
+                    "event", task, event, "--write", "--run-dir", "unused", expected=2
+                )
+                self.assertIn("截止", error)
+            record.assert_not_called()
+        self.assertEqual(before, self.path.read_bytes())
+        self.command("event", "1", "quality_passed", "--write")
+
+    def test_resume_requires_approval_and_budget(self) -> None:
+        for status, reason in (("pending", "尚未获批准"), ("granted", "截止")):
+            tasks = escalated_tasks_text(approval=f"- Approval: {status} (scope-change)")
+            self.path.write_text("- dispatch_deadline_unix: 1\n" + tasks, encoding="utf-8")
+            self.command("event", "2", "escalate", "--write")
+            before = self.path.read_bytes()
+            error = self.command("event", "2", "approval_granted", "--write", expected=2)
+            self.assertIn(reason, error)
+            self.assertEqual(before, self.path.read_bytes())
+
+    def test_cost_requires_observation_and_stops_at_limit(self) -> None:
+        self.path.write_text("- dispatch_max_cost_cents: 100\n" + self.tasks, encoding="utf-8")
+        for args in ([], ["--spent-cents", "-1"]):
+            self.assertIn("spent-cents", self.command(*args, "dispatchable", expected=2))
+        self.assertEqual([2, 3], self.command("--spent-cents", "99", "dispatchable"))
+        self.assertEqual([], self.command("--spent-cents", "100", "dispatchable"))
+        error = self.command(
+            "--spent-cents", "100", "event", "2", "start", "--write", expected=2
+        )
+        self.assertIn("费用", error)
+
+    def test_budget_rejects_invalid_duplicate_and_misplaced_limits(self) -> None:
+        field = "- dispatch_max_in_flight: 1\n"
+        for text in (
+            "- dispatch_deadline_unix: bad\n" + self.tasks,
+            "- dispatch_max_cost_cents: 0\n" + self.tasks,
+            field * 2 + self.tasks,
+            self.tasks + field,
+        ):
+            self.path.write_text(text, encoding="utf-8")
+            self.command("dispatchable", expected=2)
+
+    def test_budgeted_retry_with_identical_evidence_stops_early(self) -> None:
+        self.path.write_text("- dispatch_max_in_flight: 1\n" + self.tasks, encoding="utf-8")
+        args = ("event", "1", "failure", "--write", "--reason", "case-1: unchanged")
+        self.assertEqual("retry", self.command(*args)["action"])
+        self.assertEqual("manual", self.command(*args)["action"])
+        self.assertEqual([2], self.command("dispatchable"))
+
+    def test_retry_still_allowed_for_new_evidence_or_without_budget(self) -> None:
+        for header, evidence in (("- dispatch_max_in_flight: 1\n", "new"), ("", "same")):
+            self.path.write_text(header + self.tasks, encoding="utf-8")
+            args = ("event", "1", "failure", "--write", "--reason")
+            self.assertEqual("retry", self.command(*args, "same")["action"])
+            self.assertEqual("retry", self.command(*args, evidence)["action"])
+            self.assertEqual("manual", self.command(*args, "other")["action"])
+
+
 class WorkflowControlTest(unittest.TestCase):
     def test_runtime_retry_events_survive_task_write_interruption(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

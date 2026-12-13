@@ -43,11 +43,26 @@ Verify 是否执行统一按主 Skill 步骤 1.5；下文 Verify 报告及完整
     python scripts/workflow_control.py <tasks.md> dispatchable
     ```
 
-    按第 6 步把当前一波的每个任务 ID 富化为 task 对象，再传入 Workflow 工具的 `args.waves`。
+    `waves` 只表示依赖顺序。按第 6 步把当前一波中 `dispatchable` 返回的任务 ID 富化为 task 对象，再传入 Workflow 工具的 `args.waves`。启用预算时，串行和并行都按下节逐项确认后再派发。
 
 5. 单 Task 或纯串行链不运行 `waves` / `dispatchable`；按 `tasks.md` 顺序执行 `event <id> start --write`，由该命令校验前置依赖。每个 Git Task（含单 Task 和串行链）使用独立分支与 worktree；同一波只并行无依赖且无文件冲突的 Task。选择并行 worktree 写入时，主编排方串行集成，不因此升级 Runtime。
 6. 为每个 Task 传入 `id`、`title`、`context_files`、`verification`、`artifacts`、`review_profile` 和 `文档映射`，附 Change 目录、适用指令文件及编码 Skill 的绝对路径。派发时明确：「只执行 Task X；其他任务仅供理解依赖；完成后返回，不继续执行其他任务，不修改其他任务状态。」
 7. 仅 `runtime-run` 执行：按 [Runtime 指南「启动」](runtime-guide.md#启动) 定位受信框架根、选择 Harness 声明与 Adapter，并在业务副作用前运行 `init-run`；失败时禁止 dispatch。
+
+## 可选派发预算
+
+按需在获批的 `tasks.md` 首个 Task 前声明以下任意正整数，每项只写一次。不声明就沿用原有调度和重试规则。
+
+```markdown
+- dispatch_max_in_flight: 2
+- dispatch_deadline_unix: 1893456000
+- dispatch_max_cost_cents: 500
+```
+
+- 主编排方统一使用集成工作区的同一份 `tasks.md`。每个新 Task 先执行 `event <id> start --write`，成功后才启动 Agent。`dispatchable` 和 `recover` 不占名额，写入时在锁内复核。「进行中」占用名额，含待合并任务；同一 Task 重试沿用原名额。
+- 截止时间用 Unix 秒，恢复不重置。仅宿主能汇总所有 Agent 的实际费用时才设费用上限；每次查询、恢复或申请派发都在子命令前传同币种累计费用（单位为分），如 `python scripts/workflow_control.py <tasks.md> --spent-cents 123 event 2 start --write`。缺少读数时拒绝派发。
+- 待批任务获批后用 `event <id> approval_granted --write`，自动重试用 `event <id> failure --reason "<失败证据>" --write`。仅返回 `resume` 或 `retry` 时继续。第二次及以后失败若原因为空或与上次完全相同，转「需人工」；换措辞不算新证据。
+- 名额已满就等现有任务释放；时间或费用耗尽时停止新派发，保留现场和未写入的失败证据，获准调整预算后重放被拒绝的事件。不要循环重试或绕过审批。此限制仅覆盖上述 CLI 派发入口，不中止在运行的工具，不预留费用，也不约束绕过入口的宿主调用。
 
 ## Task 隔离与能力不足
 

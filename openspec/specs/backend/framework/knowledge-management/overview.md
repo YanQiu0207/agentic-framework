@@ -24,7 +24,7 @@ generated_at: 2026-10-26
 | 公共知识校验 | `scripts/validate_shared_knowledge.py` | 只读检查索引边界、元数据、私有链接和候选污染 |
 | Change 知识门 | `scripts/validate_change.py` | 检查项目索引、代码派生元数据、Delta、冲突和归档同步 |
 | 共享知识核对 | `scripts/knowledge_sync.py` | Delta 反推与知识同步表解析，Production 与 Tooling 共同消费（change 2040） |
-| 来源新鲜度 | `workflow-verification/scripts/verify.py` | 对 `meta.yaml` 来源漂移输出非阻塞告警 |
+| 来源新鲜度 | `workflow-verification/scripts/verify.py` | 核对 `meta.yaml` 和派生文档头部的来源，输出非阻塞告警 |
 
 项目内知识读取、冲突报告和归档属于 Core。SVN 初始化、外置正文、公共库接线及晋升需要 `knowledge-advanced`；普通 SVN 代码交付不受该初始化能力门限制。初始化先识别已有 Git／SVN 工作副本；发现 SVN 或状态未决时不得转而执行 `git init`。默认流程不主动询问外置存储或公共接线。
 

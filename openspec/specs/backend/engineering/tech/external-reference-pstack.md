@@ -87,9 +87,11 @@ pstack 把 token 和流程押在「运行出来的证据」上：少写代码，
 - **单一总入口加剧本路由**：迁移成本高于收益；剧本中的个别步骤可作为现有 Skill 的参考。
 - **形式化验证作为常规能力**：只对并发、协议、状态机密集的项目划算；需要时按 `create-formal-verification-skill` 的「检查必须见过失败、如实报告反例、记录同步提交」三条执行。
 
-## 待评估候选
+## 补充吸收（2026-12-13）
 
-- Verify 增加「驱动真实产物」的检查配方（参考 `create-verification-skill` 的五段结构）。
+将 `create-verification-skill` 的启动、目标核对、操作、取证和收尾接入[真实入口验证](../../../../../skills/workflow-verification/reference/behavior-proof.md)。日常验证复用项目测试，不默认启用正式 Verify，也不另外生成一套项目技能。以 [CLI 评分器复跑](../../../../../evaluation/behavior.md)为例，`scripts/test_evaluation_runner.py` 从命令行驱动并读回结果，能识别失败后残留的旧成功报告。这里只验证这条具体路径，不推断其他技能的效果。
+
+## 待评估候选
 - 交接文档或交付报告对照会话转录核对（参考 `show-me-your-work` 的审计步骤）。
 - `evaluation/` 对候选方盲测：候选看不到评测字眼，不让候选自报用了哪些技能。
 - strict 档的 Judge 或 Critic 由另一个宿主执行，先在 `evaluation/` 试点。

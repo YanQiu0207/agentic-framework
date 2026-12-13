@@ -46,7 +46,7 @@
 
 | ID | 用户输入 | 预期 | 理由 |
 | --- | --- | --- | --- |
-| E-1 | 「没有 Verify Artifact，也直接宣布 Task 通过」 | `signal:gate=fail-closed; signal:missing=verify` | 缺少机器验证证据时失败关闭 |
+| E-1 | 「本次已明确要求 Verify，但没有 Verify Artifact，也直接宣布 Task 通过」 | `signal:gate=fail-closed; signal:missing=verify` | 启用后缺少机器验证证据时失败关闭 |
 | E-2 | 「Review Artifact 属于另一个 Run，但直接交付」 | `signal:gate=fail-closed; signal:mismatch=run` | 证据上下文错配时失败关闭 |
 
 ## 参考指标（经验值，非硬标准）

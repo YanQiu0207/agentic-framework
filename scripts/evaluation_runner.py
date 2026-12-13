@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import sys
 import tempfile
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
+import behavior_eval
 import harness_runtime
 import runtime_schema
 
@@ -89,7 +91,7 @@ def parse_trigger_cases(path: Path, repo_root: Path) -> list[EvalCase]:
                 local_id=local_id,
                 skill=skill,
                 dimension=dimension,
-                prompt=prompt.strip("「」"),
+                prompt=prompt[1:-1] if prompt.startswith("「") and prompt.endswith("」") else prompt,
                 expected=expected,
                 source_path=relative_source,
             )
@@ -114,6 +116,51 @@ def compile_core_cases(repo_root: Path) -> list[EvalCase]:
     return cases
 
 
+def _request(case: EvalCase) -> dict[str, str]:
+    # Source labels, dimensions and case order reveal expected routes.
+    data = runtime_schema.canonical_json_bytes([case.case_id, case.prompt])
+    return {"id": hashlib.sha256(data).hexdigest()[:16], "prompt": case.prompt}
+
+
+def _observation(value: dict[str, Any]) -> Observation:
+    if value.get("status") == "not_executed":
+        return Observation("", (), "not_executed")
+    if value.get("error") or value.get("status", "ok") not in ("ok", "success", "executed"):
+        return Observation("", (), "adapter-execution-failed")
+    transcript = value.get("transcript")
+    signals = value.get("signals")
+    if (
+        not isinstance(transcript, str)
+        or not transcript.strip()
+        or not isinstance(signals, list)
+        or not all(
+            isinstance(s, str) and _SIGNAL_PATTERN.fullmatch("signal:" + s)
+            for s in signals
+        )
+        or len({s.split("=")[0] for s in signals}) != len(signals)
+    ):
+        return Observation("", (), "adapter-output-fields-invalid")
+    return Observation(transcript, tuple(signals))
+
+
+def _load_observations(path: Path, cases: Sequence[EvalCase]) -> dict[str, Observation]:
+    rows = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(rows, list):
+        raise EvaluationError("observations must be an array")
+    expected = {_request(case)["id"]: case.case_id for case in cases}
+    observations = {}
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str):
+            raise EvaluationError("observation missing id")
+        case_id = expected.pop(row["id"], None)
+        if case_id is None:
+            raise EvaluationError("unknown or duplicate observation id")
+        observations[case_id] = _observation(row)
+    if expected:
+        raise EvaluationError("incomplete observations")
+    return observations
+
+
 class SubprocessAdapter:
     """Invoke one Harness adapter through a JSON stdin/stdout contract."""
 
@@ -126,17 +173,14 @@ class SubprocessAdapter:
             raise EvaluationError("invalid Harness adapter") from error
 
     def __call__(self, case: EvalCase) -> Observation:
+        request = _request(case)
         try:
-            value = self._adapter.evaluate(asdict(case))
+            value = self._adapter.evaluate(request)
         except harness_runtime.HarnessError:
             return Observation("", (), "adapter-execution-failed")
-        transcript = value.get("transcript")
-        signals = value.get("signals")
-        if not isinstance(transcript, str) or not isinstance(signals, list):
-            return Observation("", (), "adapter-output-fields-invalid")
-        if not all(isinstance(signal, str) for signal in signals):
-            return Observation("", (), "adapter-signals-invalid")
-        return Observation(transcript, tuple(signals))
+        if "id" in value and value["id"] != request["id"]:
+            return Observation("", (), "adapter-id-mismatch")
+        return _observation(value)
 
 
 def _assertion(name: str, passed: bool, expected: str, actual: str) -> dict[str, Any]:
@@ -152,7 +196,7 @@ def _boundary_assertions(
         return [
             _assertion(
                 "boundary-route",
-                marker in observation.transcript,
+                observation.transcript.strip().splitlines()[0].strip() == marker,
                 marker,
                 observation.transcript,
             )
@@ -162,12 +206,15 @@ def _boundary_assertions(
         expected_signal = "action=clarify"
     elif "先定位" in expected:
         expected_signal = "route=troubleshooting"
-    elif "Fast-Path" in expected:
-        expected_signal = "route=fast-path"
+    elif "轻量 Native Delivery" in expected or "Fast-Path" in expected:
+        expected_signal = "route=native-lightweight"
     return [
         _assertion(
             "boundary-action",
-            expected_signal in observation.signals,
+            expected_signal in observation.signals or (
+                expected_signal == "route=native-lightweight"
+                and "route=fast-path" in observation.signals
+            ),
             expected_signal,
             ",".join(observation.signals),
         )
@@ -198,14 +245,16 @@ def evaluate_case(
     case: EvalCase, observation: Observation
 ) -> tuple[str, list[dict[str, Any]]]:
     """Apply only deterministic Tier 1 assertions to one observation."""
-    if observation.error:
-        return "ERROR", [_assertion("adapter", False, "success", observation.error)]
+    if observation.error or not observation.transcript.strip():
+        reason = observation.error or "empty-transcript"
+        return "ERROR", [_assertion("adapter", False, "success", reason)]
     marker = f"Using {case.skill}"
+    first = observation.transcript.strip().splitlines()[0].strip()
     if case.dimension == "should-trigger":
         assertions = [
             _assertion(
                 "skill-marker",
-                marker in observation.transcript,
+                first == marker,
                 marker,
                 observation.transcript,
             )
@@ -287,14 +336,26 @@ def compare_baseline(
         passed = sum(
             result["payload"]["verdict"] == "PASS" for result in dimension_results
         )
+        errors = [
+            result["payload"]
+            for result in dimension_results
+            if result["payload"]["verdict"] == "ERROR"
+        ]
+        not_executed = sum(
+            any(item.get("actual") == "not_executed" for item in payload["assertions"])
+            for payload in errors
+        )
         total = len(dimension_results)
         pass_rate = passed / total if total else 0.0
         gate_passed = (
-            total >= threshold["minimum_cases"]
+            not errors
+            and total >= threshold["minimum_cases"]
             and pass_rate >= threshold["minimum_pass_rate"]
         )
         dimensions[dimension] = {
             "passed": passed,
+            "not_executed": not_executed,
+            "errors": len(errors) - not_executed,
             "total": total,
             "pass_rate": pass_rate,
             "minimum_cases": threshold["minimum_cases"],
@@ -377,12 +438,13 @@ def write_outputs(
         "",
         f"- 总判定：{summary['verdict']}",
         "",
-        "| 维度 | 通过 | 总数 | 判定 |",
-        "| --- | ---: | ---: | --- |",
+        "| 维度 | 通过 | 未执行 | 其他错误 | 总数 | 判定 |",
+        "| --- | ---: | ---: | ---: | ---: | --- |",
     ]
     for dimension, result in summary["dimensions"].items():
         lines.append(
-            f"| `{dimension}` | {result['passed']} | {result['total']} | {result['verdict']} |"
+            f"| `{dimension}` | {result['passed']} | {result['not_executed']} | "
+            f"{result['errors']} | {result['total']} | {result['verdict']} |"
         )
     _atomic_write(output_dir / "summary.md", "\n".join(lines) + "\n")
 
@@ -393,12 +455,18 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     parser.add_argument("--baseline", type=Path)
-    parser.add_argument("--metadata", required=True, type=Path)
-    parser.add_argument("--adapter", required=True)
+    parser.add_argument("--metadata", type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--adapter")
+    mode.add_argument("--export", type=Path)
+    mode.add_argument("--observations", type=Path)
     parser.add_argument("--adapter-arg", action="append", default=[])
     parser.add_argument("--adapter-timeout", type=float, default=120.0)
-    parser.add_argument("--output-dir", required=True, type=Path)
-    return parser.parse_args(argv)
+    parser.add_argument("--output-dir", type=Path)
+    args = parser.parse_args(argv)
+    if not args.export and (not args.metadata or not args.output_dir):
+        parser.error("scoring requires --metadata and --output-dir")
+    return args
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -406,24 +474,37 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
     try:
         cases = compile_core_cases(args.repo_root)
+        if args.export:
+            bundle = behavior_eval.bundle(list(map(_request, cases)))
+            _atomic_write(args.export, json.dumps(bundle, ensure_ascii=False, indent=4) + "\n")
+            return 0
         baseline_path = (
             args.baseline
             or args.repo_root / "evaluation/baseline/core-agent-behavior.json"
         )
         baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-        metadata = json.loads(args.metadata.read_text(encoding="utf-8"))
-        executor = SubprocessAdapter(
-            [args.adapter, *args.adapter_arg], args.adapter_timeout
-        )
+        metadata = json.loads(args.metadata.read_text(encoding="utf-8-sig"))
+        if args.observations:
+            observations = _load_observations(args.observations, cases)
+
+            def executor(case: EvalCase) -> Observation:
+                return observations[case.case_id]
+
+        else:
+            executor = SubprocessAdapter(
+                [args.adapter, *args.adapter_arg], args.adapter_timeout
+            )
         results, summary = run_evaluation(cases, executor, metadata, baseline)
         write_outputs(args.output_dir, results, summary)
         print(summary["verdict"])
         return 0 if summary["verdict"] == "PASS" else 1
+    except EvaluationError as error:
+        print(f"agent behavior evaluation failed: {error}", file=sys.stderr)
+        return 1
     except (
         OSError,
         UnicodeError,
         json.JSONDecodeError,
-        EvaluationError,
         runtime_schema.RuntimeSchemaError,
     ):
         print("agent behavior evaluation failed", file=sys.stderr)

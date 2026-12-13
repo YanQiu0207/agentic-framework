@@ -8,9 +8,7 @@ Operations:
 - probe: report Claude Code's capability matrix. Used by ``init-run`` to run the
   Harness startup capability gate. This is the only operation on the init-run
   path.
-- evaluate: execute one behavior-evaluation case. Not on the init-run path
-  (used by skill evaluation); returns a structured not-executed response so any
-  caller still gets a well-formed object.
+- evaluate: forward one blind case only with an explicit --model-command.
 
 The adapter does NOT dispatch task implementation. Task execution is performed
 by the orchestrator (the Claude Code main session, which dispatches owner
@@ -67,18 +65,6 @@ def _probe(harness: str) -> dict[str, Any]:
     }
 
 
-def _evaluate(case: dict[str, Any]) -> dict[str, Any]:
-    # Behavior evaluation is not on the init-run path (which only probes).
-    # Return a structured not-executed response instead of crashing, so any
-    # caller exercising evaluate still receives a well-formed object.
-    return {
-        "contract_version": CONTRACT_VERSION,
-        "status": "not_executed",
-        "reason": "claude-code adapter does not execute behavior-evaluation cases",
-        "case": case,
-    }
-
-
 def main() -> int:
     try:
         request = json.load(sys.stdin)
@@ -92,7 +78,9 @@ def main() -> int:
         harness = payload.get("harness", "claude-code") if isinstance(payload, dict) else "claude-code"
         response = _probe(harness)
     elif operation == "evaluate":
-        response = _evaluate(payload if isinstance(payload, dict) else {})
+        import behavior_eval
+
+        response = behavior_eval.evaluate(payload, sys.argv[1:])
     else:
         response = {
             "contract_version": CONTRACT_VERSION,

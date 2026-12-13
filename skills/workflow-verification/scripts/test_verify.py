@@ -1014,6 +1014,77 @@ class KnowledgeSourceFreshnessTest(unittest.TestCase):
         self.assertEqual(1, len(warnings))
         self.assertIn("来源已晚于", warnings[0])
 
+    def test_inline_sources_include_worktree_not_unrelated_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            repo = self._repo(temp_dir)
+            source = repo / "模块.py"
+            source.write_text("a = 1", encoding="utf-8")
+            revision = self._commit(repo, "source")
+            doc = repo / "openspec/specs/backend/demo/overview.md"
+            doc.parent.mkdir(parents=True)
+            doc.write_text(
+                f"# Demo\n\nsource_ref: git:{revision}\n"
+                "source_paths:\n    - 模块.py\n"
+                "generated_at: 2026-12-13\n\n## Example\n"
+                "source_ref: git:0000000\n", encoding="utf-8"
+            )
+            self._commit(repo, "documentation only")
+            self.assertEqual([], verify.knowledge_source_warnings(repo))
+            source.write_text("a = 2", encoding="utf-8")
+            warnings = verify.knowledge_source_warnings(repo)
+            self.assertEqual(1, len(warnings))
+            self.assertIn("overview.md", warnings[0])
+            self.assertIn("模块.py", warnings[0])
+            self.assertIn("未提交", warnings[0])
+
+    def test_knowledge_only_tracks_module_verification_map_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            repo = self._repo(temp_dir)
+            source = repo / "模块.py"
+            source.write_text("a = 1", encoding="utf-8")
+            revision = self._commit(repo, "source")
+            specs = repo / "openspec/specs"
+            for parent in (
+                specs / "frontend/orders/cart",
+                specs / "backend/engineering/tech",
+                specs / "frontend/orders/cart/custom",
+                repo / "openspec/changes/archive/old",
+            ):
+                parent.mkdir(parents=True)
+                (parent / "verification.md").write_text(
+                    f"---\nsource_ref: git:{revision}\nsource_paths:\n    - 模块.py\n"
+                    "generated_at: 2026-12-13\n---\n# Cart\nsource_ref: git:0000000\n",
+                    encoding="utf-8",
+                )
+
+            def warnings() -> list[str]:
+                result = subprocess.run(
+                    [sys.executable, str(verify.__file__), "--knowledge-only"],
+                    cwd=repo, capture_output=True, check=True, encoding="utf-8",
+                    env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},
+                )
+                return json.loads(result.stdout)
+
+            self.assertEqual([], warnings())
+            source.write_text("a = 2", encoding="utf-8")
+            warning, = warnings()
+            self.assertIn("frontend/orders/cart/verification.md", warning)
+            self.assertIn("模块.py", warning)
+            self.assertIn("未提交", warning)
+            self._commit(repo, "updated")
+            warning, = warnings()
+            self.assertIn("来源已晚于", warning)
+
+    def test_knowledge_only_does_not_execute_project_checks(self) -> None:
+        with mock.patch.object(verify, "load_config") as load, mock.patch.object(
+            verify, "knowledge_source_warnings", return_value=["needs review"]
+        ), contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(0, verify.main(["--knowledge-only"]))
+            self.assertIn("needs review", output.getvalue())
+            load.assert_not_called()
+            with self.assertRaises(SystemExit):
+                verify.main(["--knowledge-only", "--report", "ignored.json"])
+
     def test_duplicate_metadata_reuses_git_results(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             repo = Path(temp_dir)
@@ -1034,6 +1105,7 @@ class KnowledgeSourceFreshnessTest(unittest.TestCase):
                 "rev-parse": (0, "abc1234"),
                 "log": (0, "abc1234"),
                 "merge-base": (0, ""),
+                "status": (0, ""),
             }
 
             def git_result(_repo: Path, args: list[str]) -> tuple[int, str]:
@@ -1044,7 +1116,7 @@ class KnowledgeSourceFreshnessTest(unittest.TestCase):
             ) as git_result_mock:
                 self.assertEqual([], verify.knowledge_source_warnings(repo))
 
-        self.assertEqual(3, git_result_mock.call_count)
+        self.assertEqual(4, git_result_mock.call_count)
 
     def test_cmd_verify_keeps_source_warning_non_blocking(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

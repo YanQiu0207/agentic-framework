@@ -7,59 +7,25 @@ description: 项目知识读取、更新和归档规范。处理 Change、长期
 
 # 项目知识管理规范
 
-本 Skill 是 Production 与 Tooling 的 Shared Core 合同。两个 Profile 共用知识目录、文件语义和归档规则；各自的审批、Review、DAG、Worktree 与失败恢复策略保持独立。
+Production 与 Tooling 的 Shared Core 合同：按 §3 读取，冲突查 §4，写入查 §5～§7，高级操作先过 §8，交付必做 §9。
 
 ## 1. 不可违反的边界
 
-1. **知识只辅助理解**：项目长期 Specs、Issues、Archive 和跨项目公共知识都不是当前实现的事实源。
-2. **当前事实必须核实**：模块、接口、数据流和运行行为以代码、Schema、配置、测试与运行证据为准。
-3. **活跃 Change 是本次任务契约**：实现和验收必须对照当前 `openspec/changes/<ticket>-<change>/`；它不是普通知识。
-4. **冲突必须显式报告**：知识与当前事实不一致时，同时展示双方证据和不确定性，不得静默选择、覆盖或宣布任意一方错误。
-5. **项目知识保持项目作用域**：Agent 只能从当前项目的逻辑根和已接线的公共知识库主动检索，不得把兄弟项目目录加入检索范围。该规则是人工操作边界，不是文件系统 ACL；保密需求仍需权限或执行环境隔离。
-6. **公共知识不得自动写入**：候选只保留在当前项目或交付报告；只有用户明确确认后才能晋升。
-7. **人工知识不可被自动覆盖**：代码或 Schema 派生任务不得覆盖任何 `custom/` 内容。
+- 活跃 Change 是实现和验收契约。长期 Specs、Issues、Archive 和公共知识仅作线索；当前事实以代码、Schema、配置、测试和运行证据核实。冲突时同时展示双方证据和不确定性，不静默选边或覆盖。
+- 只查当前项目和已接线的公共库，不查兄弟项目。此约定不提供权限隔离。
+- 自动任务不得覆盖 `custom/`。跨项目候选留在项目或交付报告，用户明确确认后才能按 §8 晋升。
 
 ## 2. 统一目录
 
-项目知识的固定逻辑入口是 `<project>/openspec/`。正文可以位于项目内，也可以位于外部私有目录并链接到该路径；工作流只使用逻辑入口。
+统一从 `<project>/openspec/` 访问，即使正文链接到外部私有目录。根索引为 `index.md`，长期知识和故障分别从 `specs/index.md`、`issues/index.md` 进入；§5 的分类目录按需创建。
 
-```text
-openspec/
-├── index.md
-├── specs/
-│   ├── index.md
-│   ├── business/
-│   ├── frontend/
-│   ├── backend/
-│   └── common/
-├── changes/
-│   ├── <ticket>-<change-name>/
-│   │   ├── proposal.md
-│   │   ├── specs/
-│   │   ├── design.md
-│   │   ├── tasks.md
-│   │   └── research.md
-│   └── archive/
-└── issues/
-    ├── index.md
-    └── <issue>.md
-```
-
-`business/`、`frontend/`、`backend/` 和 `common/` 按需创建，不为满足模板制造空目录。
+当前契约位于 `changes/<ticket>-<change-name>/`：`proposal.md`、`specs/` 下的 Delta，以及适用的 `design.md`、`tasks.md`、`research.md`。历史归档在 `changes/archive/`。
 
 ## 3. 什么时候读取
 
 ### 3.1 固定入口与渐进加载
 
-处理项目任务时：
-
-1. 先读取 `openspec/index.md`。
-2. 按任务类型读取相关分类索引或活跃 Change。
-3. 只加载直接相关的业务域、端、模块、服务、契约或 Issue。
-4. 索引未命中时，才在 `openspec/` 的受限子目录内使用 `grep`。
-5. 涉及当前实现时回到代码与运行证据核实。
-
-禁止默认扫描整个 `openspec/` 或整个跨项目公共知识库。
+先读 `openspec/index.md`，按任务查分类索引或活跃 Change，只加载相关条目。索引未命中才在相关子目录定向检索，不默认扫描整个项目知识或公共库。
 
 ### 3.2 任务读取路由
 
@@ -68,44 +34,34 @@ openspec/
 | 需求澄清 | `openspec/index.md`、相关 `specs/business/`、相似历史 Change、相关 Issues |
 | 系统设计 | 当前 Change、相关业务域、`specs/common/`、相关模块或服务的 `custom/`、相关 Issues |
 | 编码实现 | 当前 Change、相关模块或服务的 `custom/constraints.md` 与 `custom/pitfalls.md`，然后读取代码 |
-| 测试生成 | 当前 Change 的验收条件、业务规则、共享契约、相关 Issues |
+| 测试生成与行为验证 | 当前 Change 的验收条件、业务规则、共享契约、相关 Issues 和受影响功能的[验证地图](reference/verification-map.md) |
 | Code Review | 当前 Change、相关业务规则、共享契约、模块约束、代码 Diff |
 | 故障排查 | 项目 Issues、相关 `custom/pitfalls.md`、代码、日志和配置；必要时再查公共 Issues |
 | 交付归档 | 当前 Change、实际 Diff、测试与运行证据、知识影响清单 |
 
 ### 3.3 什么时候查询公共知识
 
-仅在以下情况查询：
-
-- 用户明确要求。
-- 设计需要通用工程方法或工具经验。
-- 项目知识没有相关记录。
-- 问题明显属于语言、框架、工具、网络或操作系统。
-- 准备选择可跨项目复用的技术方案。
-
-不得只凭公共知识回答当前项目的业务字段、接口实际行为、历史决策、内部部署或数据规则。
+仅在用户要求、设计需通用方法或工具经验、项目未命中、问题涉及语言／框架／工具／网络／系统，或需选跨项目方案时查询。不得仅凭公共知识判断本项目的业务、接口、决策、部署或数据规则。
 
 ### 3.4 跨 Change 共享领域模型
 
-领域模型属于项目，不属于某个 Change。解释领域需求、开展工程访谈或决定相关设计前，必须先由 `openspec/index.md` 定位并读取相关共享模型，再叠加当前 Change 已批准的差异。实现、测试与 Review 涉及领域语义时沿同一路由读取。
+解释需求、工程访谈或设计决策前，先读项目共享模型，再叠加本次 Change 已批准的差异。实现、测试与 Review 涉及领域语义时同样执行。
 
-- 默认通过 `openspec/specs/business/index.md` 定位术语及相关业务域；小项目允许 `openspec/specs/index.md` 直接链接条目，不创建空层级。
-- `business/index.md` 登记业务域清单与定位映射：每个 `<domain>/` 目录一行（名称、一句范围、指向 `overview.md`），以及 `glossary.md` 分节名与 domain 目录名的映射；新增、改名或退役 domain 时同轮更新。小项目不建该文件时，映射写在 `specs/index.md` 对应条目旁。
-- 模型包括术语、概念职责与关系、规则与不变量、跨模块流程，位置见第 5 节。不能只读当前 Change 或把术语表当作整个模型。
-- 同会话已加载且内容未变时复用，新会话或模型变化后重新读取相关条目。索引未命中按 §3.1 定向查找，确无定义才询问，不重复让用户解释已有术语，也不扫描全部历史 Change。
-- 同名概念按业务上下文区分，无法判定所属上下文时先询问。业务定义辅助理解，不代表实现已满足；涉及当前行为仍按第 4 节核对证据。
+- 从 `openspec/specs/business/index.md` 定位术语、概念职责与关系、规则与不变量、跨模块流程（§5）。不能只看术语表或当前 Change。
+- 新增、改名或退役业务域时，同轮更新 `business/index.md`：每个域一行名称、范围、`overview.md` 链接，并登记 `glossary.md` 分节到目录的映射。小项目可直接在 `specs/index.md` 登记并链接，不建空层级。
+- 同名概念按上下文区分。按 §3.1 仍无定义或无法判断上下文才询问。业务定义不证明实现已满足。
 
 ### 3.5 知识读取回执
 
-各场景完成第 3 节的定向读取后、开展方案设计、编码、测试生成或审查判断前，输出简短的「知识读取回执」：
+在设计、编码、测试生成或审查判断前，用现有进度消息简报：
 
-- 已读：实际读取的文件路径，以及与本任务有关的规则或约束；不能只列目录或写「已参考知识库」。
-- 未命中：实际查过的索引、受限检索范围和关键词；入口缺失、文件不可读或未执行检索须分别如实说明，不得统称「无相关知识」。公共库未查询时说明不适用或未接线，不为填回执扫描全库。
-- 冲突：已发现的知识与当前证据差异；有冲突按第 4 节处理，尚未核实则标记待核实。
+- 已读：实际文件路径及相关约束，不只列目录。
+- 未命中：查过的索引、范围与关键词。区分入口缺失、不可读、未检索和检索无结果。公共库未查说明不适用或未接线，不为回执扫库。
+- 冲突：按 §4 报告，未核实注明待核实。
 
-同会话、同范围且内容未变时，可引用已有回执，不重复读取；任务范围或知识内容变化时补读并更新。委派时传递相关路径与已知约束，由实际执行者读取或复用其已加载且未变的上下文，并返回回执；主 Agent 汇总，不把派发路径当作已读证据。
+新会话重新读取；同会话同范围且内容未变可复用回执，变化时补读并更新。委派时传路径和约束，执行者实际读取或复用自己已加载且未变的内容并返回回执，主 Agent 汇总；派发不算已读。
 
-交付时说明实际采用的关键约束及对应设计章节、代码、测试或审查证据位置；未采用时说明原因。回执可放在现有进度或交付报告中，不新增独立文件或机器门禁，也不替代实际工具读取记录和语义核对。
+交付报告注明采用依据及设计、代码、测试或审查位置，未采用说明原因。不另建文件或门禁；回执不能代替工具记录与语义核对。
 
 ## 4. 知识与代码冲突
 
@@ -133,56 +89,30 @@ openspec/
 
 ## 5. 唯一建议写入位置
 
-同一条知识先按下表选择一个主位置，其他位置只建立引用，禁止复制多份正文。
+以下路径相对 `openspec/`。一条知识只写一处，其余引用。归属不明留在当前 Change 或交付报告并标明待确认，不猜路径。
 
-| 知识内容 | 唯一建议位置 |
+| 内容 | 位置 |
 | --- | --- |
-| 项目概述、关键入口与路由 | `openspec/index.md` |
-| 业务术语 | `openspec/specs/business/glossary.md` |
-| 业务域概述、概念职责、关系与领域边界 | `openspec/specs/business/<domain>/overview.md` |
-| 业务规则与不变量 | `openspec/specs/business/<domain>/rules.md` |
-| 跨模块业务流程 | `openspec/specs/business/<domain>/flows.md` |
-| 业务背景、例外和人工解释 | `openspec/specs/business/<domain>/custom/` |
-| 前端模块代码派生事实 | `openspec/specs/frontend/<domain>/<module>/` 的对应生成文件 |
-| 前端模块人工背景、约束和踩坑 | `openspec/specs/frontend/<domain>/<module>/custom/` |
-| 后端服务代码派生事实 | `openspec/specs/backend/<domain>/<service>/` 的对应生成文件 |
-| 后端服务人工背景、约束和踩坑 | `openspec/specs/backend/<domain>/<service>/custom/` |
-| 前端模块或后端服务的代码来源元数据 | 对应模块或服务目录的 `meta.yaml` |
-| 前后端共享协议 | `openspec/specs/common/protocols/` |
-| 共享数据模型 | `openspec/specs/common/data-models/` |
-| 统一错误码语义 | `openspec/specs/common/error-codes/` |
-| 端内项目工程规范 | `openspec/specs/frontend/engineering/` 或 `openspec/specs/backend/engineering/` |
-| 单次需求、设计、任务和 Delta | `openspec/changes/<ticket>-<change>/` |
-| 已完成历史 Change | `openspec/changes/archive/<ticket>-YYYY-MM-DD-<change>/` |
-| 已验证项目故障 | `openspec/issues/<issue>.md` |
-| 跨项目通用方法候选 | 当前 Change 的知识候选清单，或 轻量 Native Delivery 交付报告 |
-| 跨项目通用故障候选 | 当前 Change 的知识候选清单，或 轻量 Native Delivery 交付报告 |
-
-无法确定业务域、端或模块时，不得猜测目录；把候选留在当前 Change 或交付报告，列出待确认的归属。
+| 项目概述与路由 | `index.md` |
+| 术语 | `specs/business/glossary.md` |
+| 概念职责、关系与边界；规则与不变量；跨模块流程 | `specs/business/<domain>/` 下依次为 `overview.md`、`rules.md`、`flows.md` |
+| 代码派生事实与来源 | `specs/frontend/<domain>/<module>/` 或 `specs/backend/<domain>/<service>/` 下的生成文件与 `meta.yaml` |
+| 业务域、模块或服务的人工背景和约束 | 相应目录的 `custom/`（§6.2） |
+| 共享协议、数据模型、错误码 | `specs/common/` 下依次为 `protocols/`、`data-models/`、`error-codes/` |
+| 端内工程规范 | `specs/frontend/engineering/` 或 `specs/backend/engineering/` |
+| 本次需求、设计、任务和 Delta | §2 当前契约目录；完成后归入 `changes/archive/<ticket>-YYYY-MM-DD-<change>/` |
+| 已验证项目故障 | `issues/<issue>.md` |
+| 跨项目方法或故障候选 | 当前 Change 的知识候选清单或轻量 Native Delivery 交付报告 |
 
 ## 6. 自动生成与人工知识
 
 ### 6.1 代码派生内容
 
-模块或服务目录可按需包含：
+按需生成 `overview.md`、`interfaces.md`、`architecture.md`、`dependencies.md`、`storage.md`、`config.md`。先读旧文件，按来源路径的实际变化复核，只更新相关内容。在 `meta.yaml` 或独立文档的 YAML 头部完整记录 `source_ref`、`source_paths`、`generated_at`。不得覆盖、重写、移动或删除任何 `custom/` 文件。
 
-```text
-meta.yaml
-overview.md
-interfaces.md
-architecture.md
-dependencies.md
-storage.md
-config.md
-```
+按 §5 的前端模块或后端服务目录按需维护 `verification.md`。设计验证路径、复跑或更新时读[功能验证地图](reference/verification-map.md)；无图先查仓库，真实执行后才沉淀。
 
-生成或更新时必须：
-
-- 记录 `source_ref`、`source_paths` 和生成时间。
-- 修改前读取旧文件，只更新相关内容。
-- 依据相关路径的实际变化判断是否复核。
-- 把 `custom/` 视为只允许人工增量编辑的边界。
-- 不得覆盖、重写、移动或删除任何 `custom/` 文件。
+复核来源时，可在项目根目录运行 `python <workflow-verification-dir>/scripts/verify.py --knowledge-only`，按[来源检查规则](../workflow-verification/reference/spec-drift-and-scope.md)核对告警。该命令不启动正式验证，也不改写知识。
 
 ### 6.2 人工知识
 
@@ -203,47 +133,25 @@ custom/
 
 ### 7.1 Change 期间
 
-活跃 Change 优先写自身 `specs/` 中的 Delta，不直接把未验证结论写入长期 Specs。Delta 相对路径镜像 `openspec/specs/`：
+当前 Change 的 `specs/` 按长期 `openspec/specs/` 的相对路径写 Delta，用 `ADDED`、`MODIFIED`、`REMOVED`、`RENAMED` 标记。临时实现、一次性迁移和猜测不进长期 Specs。
 
-```text
-openspec/changes/<ticket>-add-refund/specs/common/protocols/refund-api/spec.md
-    → openspec/specs/common/protocols/refund-api/
-```
+每次写共享模型前，比较同一概念的最新条目和相关活跃 Delta，冲突按 §4 报告，不能让旧 Delta 覆盖新澄清。确认含义不等于授权写入。
 
-Delta 使用 `ADDED`、`MODIFIED`、`REMOVED` 和 `RENAMED` 表达变化。临时实现细节、一次性迁移步骤和未确认猜测只留在 Change。
+- **既有含义澄清**：用户明确确认含义并授权目标条目，事实核实、无未决冲突且不改变行为时，可不建功能 Change。最小更新 §5 主位置，记录确认来源、日期、适用范围并维护根索引到条目的路径。纯业务定义注明用户确认，不冒称代码已验证。
+- **未来业务变化**：新增或改变概念、规则、关系或行为，先写镜像 Delta，按 §7.2 验证后同步。没有已确认 Change 时先确认编号与范围，授权前只讨论。
+- **分类不明、冲突未决或未授权**：只在当前 Change 或对话保留候选。
 
-领域模型写入先分类，不能把所有词汇更新都当作未来功能，也不能以「澄清」提前发布未来规则：
-
-| 类型 | 前置条件 | 动作与完成标准 |
-| --- | --- | --- |
-| 既有知识澄清 | 用户明确确认既有含义，并明确授权更新目标条目；相关事实已核实、无未决冲突、不引入未来行为 | 先读最新原文，最小更新第 5 节对应共享位置；记录确认来源、日期及适用范围，维护根索引到条目的可达路径。不必等功能交付，可无功能 Change |
-| 未来业务变化 | 新增或改变概念、规则、关系或行为 | 先写当前 Change 的镜像 Delta；无已确认 Change 时按现有需求流程确认编号与范围，未授权前只讨论；按 §7.2 验证归档后同步 |
-| 分类不明、冲突未决或无写入授权 | 任一前置条件不满足 | 有 Change 则在其中保留候选，否则留在对话待确认；不得覆盖共享模型 |
-
-用户确认含义不等于允许写入。纯业务定义可注明用户确认为来源，不伪称代码已验证；一旦实际改变业务语义，必须走未来变化路径。此分支不豁免 `custom/` 人工内容保护、公共知识批准或交付前沉淀检查。
-
-每次共享写入前，定向比较同一概念的最新共享条目及相关活跃 Change Delta；冲突显式报告，未交付规则不能自动晋升，已有澄清不能被过时 Delta 静默覆盖。不复制多份正文，不擅自迁移历史条目，不承诺操作规则能提供文件锁或并发事务隔离。
+不擅自迁移历史条目，不豁免人工内容保护、公共库批准或交付检查。上述比较不提供文件锁或事务隔离。
 
 ### 7.2 归档前知识同步
 
-归档前必须：
-
-1. 对照实际 Diff、测试与运行证据核对 Change。
-2. 检查代码、Change 和长期知识之间的冲突；未解决冲突不得伪装成确定结论合并。
-3. 只把值得长期保留且已验证的 Delta 合并到 `openspec/specs/`。
-4. 更新相关索引和代码派生知识的版本元数据。
-5. 把已验证故障写入 `openspec/issues/`。
-6. 生成跨项目候选，但只保留在项目内或交付报告。
-7. 确认知识同步任务完成后，再将 Change 移入 `changes/archive/`。
-
-不合并到长期 Specs 的内容：临时实现细节、一次性迁移步骤、被最终实现推翻的草案、未确认故障猜测和执行中间状态。
+1. 对照实际 Diff、测试和运行证据核对 Change 与长期知识。未解决冲突不得作为定论合并。
+2. 只合并已验证且长期有效的 Delta 到 `openspec/specs/`，不纳入草案或中间状态。更新索引和版本元数据，已验证故障写入 `openspec/issues/`，跨项目候选只留在项目或交付报告。
+3. 确认知识同步任务完成后才能将 Change 移入 `changes/archive/`。
 
 ### 7.3 共享条目的退役与删除
 
-作废一条已生效的共享知识时，用状态标记替代物理删除，正文保留为历史证据。双轨选择判据：业务已发生的事实性失效（规则被推翻、条目被替代等）走本节直写标记；尚未生效的方案放弃走 Change Delta `REMOVED`（§7.1）。两条路径都要求用户确认并授权目标条目。
-
-- Change 路径：删除走 Delta `REMOVED`（§7.1），归档时按 §7.2 合并，无额外规则。
-- 直写路径不物理删除，按下表加状态标记：
+两条路径都需用户确认并授权目标条目。尚未生效的方案放弃走 Delta `REMOVED`，按 §7.2 合并。既有事实失效时保留正文，按下表标记：
 
 | 位置 | 作废写法 | 索引义务 |
 | --- | --- | --- |
@@ -270,6 +178,7 @@ Delta 使用 `ADDED`、`MODIFIED`、`REMOVED` 和 `RENAMED` 表达变化。临�
 | 做出不可逆或高影响架构决策 | 在当前 Change 的 `design.md` 记录完整决策；长期有效时同步到相关业务域、模块或服务的 `custom/decisions.md`，跨端工程决策写入对应 `engineering/tech/` |
 | 放弃重要方案且理由值得保留 | 先写当前 Change 的备选方案与权衡；长期约束按上一行位置同步 |
 | 引入性能、兼容或安全红线 | 写当前 Change；长期有效时同步到相关 `custom/constraints.md` 或端内 `engineering/` |
+| 新增或改变值得长期复用的验证路径 | 按 §6.1 核对地图、测试和索引，只同步已验证的差异 |
 | 查证故障根因并完成验证 | 写入 `openspec/issues/<issue>.md`；未验证猜测只留当前 Change |
 | 产生可跨项目复用的结论 | 只列入当前 Change 或交付报告；用户确认后再按第 8 节晋升 |
 | 普通功能、配置或 Bug 修复，且没有长期知识影响 | 不新增知识文件，简述无长期影响的具体理由 |
@@ -285,8 +194,4 @@ Delta 使用 `ADDED`、`MODIFIED`、`REMOVED` 和 `RENAMED` 表达变化。临�
 
 ## 10. 与工作流的关系
 
-- Production 与 Tooling 统一的 `workflow-*` 必须调用本 Skill 的同一读写路由。
-- 轻量 Native Delivery 可以不创建 Change，但必须完成知识影响检查，并说明为什么没有长期知识影响。
-- Requirements、Design、Code、Test、Review、Troubleshooting 和 Archive 阶段分别按第 3 节读取，不得把公共知识当项目事实。
-- Archive 必须执行第 7 节的同步门禁；只移动 Change、未完成知识同步的归档不合格。
-- 工作流执行策略由各 Profile 自己定义，本 Skill 不改变 Review、审批、DAG、Worktree 或恢复语义。
+统一的 `workflow-*` 与排障、归档流程按 §3 定向读取。轻量 Native Delivery 可免 Change，不免 §9；Archive 必须完成 §7 同步。Profile 各自的审批、Review、DAG、Worktree 和恢复规则不变。

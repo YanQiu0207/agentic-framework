@@ -60,16 +60,6 @@ def _probe(harness: str) -> dict[str, Any]:
     }
 
 
-def _evaluate(case: dict[str, Any]) -> dict[str, Any]:
-    """Return a valid non-executed evaluation response."""
-    return {
-        "contract_version": CONTRACT_VERSION,
-        "status": "not_executed",
-        "reason": "codex adapter does not execute behavior-evaluation cases",
-        "case": case,
-    }
-
-
 def main() -> int:
     """Process one JSON request from stdin."""
     try:
@@ -88,7 +78,9 @@ def main() -> int:
         )
         response = _probe(harness)
     elif operation == "evaluate":
-        response = _evaluate(payload if isinstance(payload, dict) else {})
+        import behavior_eval
+
+        response = behavior_eval.evaluate(payload, sys.argv[1:])
     else:
         response = {
             "contract_version": CONTRACT_VERSION,

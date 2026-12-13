@@ -333,6 +333,42 @@ def _task_preamble(text: str) -> str:
     return text[: first_task.start()] if first_task else text
 
 
+def _dispatch_budget(text: str) -> dict[str, int]:
+    """Read optional shared limits from the authoritative task document."""
+    limits = {}
+    header_end = len(_task_preamble(text))
+    for match in re.finditer(
+        r"^[ \t]*(?:[-*>][ \t]*)?dispatch_(max_in_flight|deadline_unix|max_cost_cents)\b[^\r\n]*",
+        text, re.MULTILINE | re.IGNORECASE,
+    ):
+        name = match[1].lower()
+        field = re.fullmatch(r"-[ \t]*\w+[ \t]*[:：][ \t]*([0-9]+)", match[0].strip())
+        if match.start() >= header_end or name in limits or not field or int(field[1]) < 1:
+            raise ValueError(f"dispatch_{name} 必须在 tasks.md 头部唯一声明为正整数")
+        limits[name] = int(field[1])
+    return limits
+
+
+def _dispatch_slots(
+    tasks: dict[int, dict], limits: dict[str, int], spent_cents: int | None,
+    *, retry: bool = False,
+) -> tuple[int, str]:
+    """Return available slots and the reason to wait once they are consumed."""
+    if "max_cost_cents" in limits:
+        if spent_cents is None or spent_cents < 0:
+            raise ValueError("费用预算需要宿主提供非负累计费用 --spent-cents")
+        if spent_cents >= limits["max_cost_cents"]:
+            return 0, "派发费用预算已耗尽"
+    if "deadline_unix" in limits and time.time() >= limits["deadline_unix"]:
+        return 0, "已到派发截止时间"
+    if "max_in_flight" not in limits:
+        return len(tasks), ""
+    running = sum(state == "进行中" for state in _states(tasks).values())
+    # A retry keeps the current task's slot, not a second slot.
+    slots = limits["max_in_flight"] - running + int(retry)
+    return max(0, slots), "在途任务已达上限"
+
+
 def _verify_config_path(tasks_path: Path) -> Path:
     """Return the Verify configuration path for a task document's repository."""
     return _repository_root(tasks_path) / _VERIFY_CONFIG_NAME
@@ -1100,6 +1136,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="显式选择版本控制后端；Git 与 SVN 并存时必须指定，"
         "否则 route/recover 拒绝隐式 Git 优先（change 2048）",
     )
+    parser.add_argument("--spent-cents", type=int, help="宿主观测的全部任务累计费用（分）")
     subparsers = parser.add_subparsers(dest="command", required=True)
     subparsers.add_parser("waves", help="输出稳定拓扑波次")
     subparsers.add_parser("dispatchable", help="输出当前可调度任务")
@@ -1212,6 +1249,30 @@ def _event_governance_errors(
     return errors
 
 
+def _event_decision(args, text: str, tasks: dict[int, dict]) -> TaskDecision:
+    """Use the same gates for previews and for decisions under the write lock."""
+    guard_errors = _event_governance_errors(args, text, tasks)
+    if guard_errors:
+        raise ValueError(guard_errors[0])
+    decision = apply_event(tasks, args.task_id, args.event, args.reason, args.max_attempts)
+    if decision.action not in {"dispatch", "resume", "retry"}:
+        return decision
+    limits = _dispatch_budget(text)
+    if not limits:
+        return decision
+    retry = decision.action == "retry"
+    if retry and decision.attempts > 1:
+        previous = lint_task_deps.field(tasks[args.task_id]["body"], "状态")
+        if not args.reason.strip() or previous == f"进行中（{args.reason}）":
+            return _handle_manual(
+                args.task_id, f"连续失败无新证据：{args.reason}", decision.attempts
+            )
+    slots, reason = _dispatch_slots(tasks, limits, args.spent_cents, retry=retry)
+    if not slots:
+        raise ValueError(reason)
+    return decision
+
+
 def main(argv: list[str]) -> int:
     """Run the workflow control CLI."""
     args = _build_arg_parser().parse_args(argv)
@@ -1277,16 +1338,7 @@ def main(argv: list[str]) -> int:
                             args.task_id,
                             attempt,
                         )
-                    guard_errors = _event_governance_errors(args, text, tasks)
-                    if guard_errors:
-                        raise ValueError(guard_errors[0])
-                    decision = apply_event(
-                        tasks,
-                        args.task_id,
-                        args.event,
-                        args.reason,
-                        args.max_attempts,
-                    )
+                    decision = _event_decision(args, text, tasks)
                     output = asdict(decision)
                     if (
                         args.event == "quality_passed" and verify_requested
@@ -1326,7 +1378,11 @@ def main(argv: list[str]) -> int:
             if args.command == "waves":
                 output = build_waves(tasks)
             elif args.command == "dispatchable":
-                output = dispatchable_tasks(tasks)
+                ready = dispatchable_tasks(tasks)
+                slots, reason = _dispatch_slots(tasks, _dispatch_budget(text), args.spent_cents)
+                output = ready[:slots]
+                if len(ready) > slots:
+                    print(f"[workflow-control] 后续任务等待：{reason}", file=sys.stderr)
             elif args.command == "route":
                 detected_vcs = _detect_vcs(
                     _task_project_directory(args.tasks_md), args.vcs_backend
@@ -1366,17 +1422,7 @@ def main(argv: list[str]) -> int:
                     )
                 output = asdict(selected)
             elif args.command == "event":
-                guard_errors = _event_governance_errors(args, text, tasks)
-                if guard_errors:
-                    raise ValueError(guard_errors[0])
-                decision = apply_event(
-                    tasks,
-                    args.task_id,
-                    args.event,
-                    args.reason,
-                    args.max_attempts,
-                )
-                output = asdict(decision)
+                output = asdict(_event_decision(args, text, tasks))
             elif args.command == "block":
                 decisions = propagate_blocked(tasks)
                 output = [asdict(decision) for decision in decisions]
@@ -1395,9 +1441,15 @@ def main(argv: list[str]) -> int:
                         "更新/提交只由明确的工作流步骤执行，恢复不代执行。",
                         file=sys.stderr,
                     )
-                output = [
-                    asdict(action) for action in plan_recovery(tasks, set(args.merged))
-                ]
+                slots, reason = _dispatch_slots(tasks, _dispatch_budget(text), args.spent_cents)
+                output = []
+                for action in plan_recovery(tasks, set(args.merged)):
+                    if action.action == "dispatch":
+                        if slots:
+                            slots -= 1
+                        else:
+                            action = RecoveryAction(action.task_id, "wait", reason)
+                    output.append(asdict(action))
             else:
                 raise ValueError(f"未知命令: {args.command}")
     except (OSError, ValueError, runtime_workflow.RuntimeWorkflowError) as error:

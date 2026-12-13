@@ -57,6 +57,7 @@ from native_subject import capture_subject as capture_native_subject
 from native_subject import compare_subjects as compare_native_subjects
 from native_subject import local_directory_prefixes
 from native_subject import validate_local_exclude_dirs
+from validate_change import generated_knowledge_documents
 from vcs import VcsError
 from vcs import collect_changes
 from vcs import inspect_workspace
@@ -663,8 +664,17 @@ def _meta_source_records(path: Path) -> list[tuple[str, list[str]]]:
     source_ref: str | None = None
     source_paths: list[str] = []
     reading_paths = False
-    for line in path.read_text(encoding="utf-8").splitlines():
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    if path.name == "verification.md":
+        if not lines or lines[0].strip() != "---":
+            return []
+        lines = lines[1:]
+    for line in lines:
         stripped = line.strip()
+        if path.name == "verification.md" and stripped == "---":
+            break
+        if path.suffix == ".md" and stripped.startswith(("##", "```", "~~~")):
+            break
         if stripped.startswith("source_ref:"):
             if source_ref is not None:
                 records.append((source_ref, source_paths))
@@ -684,7 +694,7 @@ def _meta_source_records(path: Path) -> list[tuple[str, list[str]]]:
 
 def _git_result(repo: Path, args: list[str]) -> tuple[int, str]:
     result = subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "-C", str(repo), "--literal-pathspecs", *args],
         capture_output=True,
         encoding="utf-8",
         errors="replace",
@@ -720,16 +730,16 @@ def _git_source_warnings(
     valid_refs: dict[str, bool],
     latest_commits: dict[str, tuple[int, str]],
     ancestry: dict[tuple[str, str], bool],
+    worktree: dict[str, tuple[int, str]],
 ) -> list[str]:
     """Validate a `git:<sha>` source_ref: commit exists and each source_path's
     last commit is an ancestor of the ref commit."""
     warnings: list[str] = []
     commit = source_ref.removeprefix("git:").strip()
     if commit not in valid_refs:
-        code, _ = _git_result(
-            repo, ["rev-parse", "--verify", f"{commit}^{{commit}}"]
+        valid_refs[commit] = bool(re.fullmatch("[0-9a-fA-F]{4,64}", commit)) and (
+            _git_result(repo, ["rev-parse", "--verify", f"{commit}^{{commit}}"])[0] == 0
         )
-        valid_refs[commit] = code == 0
     if not valid_refs[commit]:
         warnings.append(f"{relative_meta} 的 source_ref 不存在：{source_ref}")
         return warnings
@@ -761,6 +771,16 @@ def _git_source_warnings(
             warnings.append(
                 f"{relative_meta} 来源已晚于 {source_ref}：{source_path}（最新 {latest[:12]}）"
             )
+            continue
+        if source_path not in worktree:
+            worktree[source_path] = _git_result(
+                repo, ["status", "--porcelain", "--", source_path]
+            )
+        code, changes = worktree[source_path]
+        if code:
+            warnings.append(f"{relative_meta} 无法核对工作区：{source_path}")
+        elif changes:
+            warnings.append(f"{relative_meta} 来源有未提交变更：{source_path}")
     return warnings
 
 
@@ -850,11 +870,15 @@ def knowledge_source_warnings(repo: Path) -> list[str]:
         return warnings
     valid_refs: dict[str, bool] = {}
     latest_commits: dict[str, tuple[int, str]] = {}
+    worktree: dict[str, tuple[int, str]] = {}
     ancestry: dict[tuple[str, str], bool] = {}
     valid_revs: dict[str, bool] = {}
     latest_revs: dict[str, tuple[int, str]] = {}
     svn_ancestry: dict[tuple[str, str], bool] = {}
-    for meta in sorted(specs.rglob("meta.yaml")):
+    sources = list(specs.rglob("meta.yaml"))
+    for root in (specs / "frontend", specs / "backend"):
+        sources.extend(generated_knowledge_documents(root))
+    for meta in sorted(sources):
         relative_meta = meta.relative_to(repo).as_posix()
         try:
             records = _meta_source_records(meta)
@@ -872,6 +896,7 @@ def knowledge_source_warnings(repo: Path) -> list[str]:
                         valid_refs,
                         latest_commits,
                         ancestry,
+                        worktree,
                     )
                 )
             elif source_ref.startswith("svn:"):
@@ -1857,7 +1882,16 @@ def main(argv: list[str] | None = None) -> int:
         help="显式选择版本控制后端；Git 与 SVN 并存时必须指定，"
         "否则拒绝隐式 Git 优先（change 2048）",
     )
+    parser.add_argument(
+        "--knowledge-only", action="store_true",
+        help="只读检查知识来源，输出告警，不运行 Verify 或写报告",
+    )
     args = parser.parse_args(argv)
+    if args.knowledge_only:
+        if len(sys.argv[1:] if argv is None else argv) != 1:
+            parser.error("--knowledge-only 必须单独使用")
+        print(json.dumps(knowledge_source_warnings(Path.cwd()), ensure_ascii=False))
+        return 0
 
     require_config = bool(args.save_baseline or args.baseline)
     config = load_config(Path(args.config), require=require_config)

@@ -7,118 +7,49 @@ description: 用户明确要求 Verify 时运行机器验证；默认不启用�
 
 # 机器验证
 
-仅在用户明确要求运行 Verify 或维护其配置时使用本 Skill；默认策略见 `workflow-code-generation` 步骤 1.5。以下基线、检查、报告和失败处理要求只适用于已启用的 Verify。
-
-**运行项目检查，记录实际结果。** 有配置时比较改动前后的基线；无配置时执行内置检查，并说明验证范围。
-
 ## 开发反馈与正式验证
 
-- **开发定向检查**：用于实现中、定位失败及修复后的快速反馈，不要求每次修改都运行完整 Verify。手动选择项目已有相关测试命令；pytest 项目可使用已有文件路径（如 `python -m pytest scripts/test_check_delivery.py`）或实际存在的用例 nodeid，其他技术栈使用项目已有命令，不新增自动选择器。记录实际命令、退出码和必要输出；失败则继续修复或报告阻塞。定向结果不得生成、覆盖或包装成局部正式 Verify PASS 报告；未启用 Verify 时可按任务验收结果推进，不要求补齐 Verify 报告。
-- **正式完整 Verify**：用户明确启用后，用于任务质量门、合并前检查、集成验证及最终 Review 前验证，完整执行适用配置与内置检查；无配置时沿用内置门禁并说明范围，不宣称项目全量测试通过。保留基线、配置冻结、Spec Drift、Native／Runtime 报告、内容主体绑定及失败处理合同。定向通过不能替代正式验证；正式失败后可先定向修复，重新申请正式放行前仍须完整验证。
+- **默认不启用 Verify，保留定向检查**。按验收条件运行已有测试或命令，记录命令、退出码和关键输出。行为变更或新增验收方法按[真实入口验证](reference/behavior-proof.md)取证。失败就修复或报阻塞；无法观测的行为不宣称通过。定向结果不得生成、覆盖或冒充 Verify 报告。
+- **用户明确启用 Verify** 才执行下方正式流程（见 `workflow-code-generation` 步骤 1.5）。否则不采 Verify 基线，不因缺配置或报告阻塞任务。初始化或刷新配置单独走「配置维护模式」。
 
-## 两种模式
+**信任边界**：`command` 以 `shell=True` 执行。仅自动运行受信仓库配置；外部 PR 或不可信分支须先人工确认配置，不进入配置维护模式。
 
-- **有 `verify.config.json`（大多数项目）** → 配置驱动，`scripts/verify.py` 跑 + 基线对比。
-- **没有** → 只跑内置门禁；其余检查跳过，并提示用户可运行 `/verify-config` 初始化配置（见下方配置维护模式）。
+## 改动前固定基准
 
-## 交付路径与 Verify 产物
+- Git 记录 `base_sha`，后续验证传 `--diff-base <base_sha>`，即使已提交且工作区干净也不改用当前 HEAD。SVN 读取本地工作副本，省略 `--diff-base`。两者并存必须显式传 `--vcs-backend git|svn`；均无法识别则 ERROR。
+- 有 `verify.config.json` 时，改动前在主仓库根单点采集一次基线（含改动文件快照 S0）。并行 Task 只读同一基线，传主仓库绝对路径。无配置不传任何基线参数，仅跑内置检查，报告「未做项目自定义机器验证」并提示 `/verify-config`。
+- Scoped Delivery 仅限 Native。保留无关预存改动前，先按 [残留快照规则](reference/spec-drift-and-scope.md#scoped-delivery-残留快照显式模式) 冻结范围。启用 Verify 时须有配置，采基线时追加 `--delivery-scope <路径>`（可重复）；未启用按 [交付指南](../workflow-code-generation/reference/delivery-guide.md#scoped-delivery显式例外) 直接调用快照 API。完整 Runtime Run 要求干净工作区。
 
-| 交付路径 | Verify 产物 | 交付用途 | 禁止事项 |
-| --- | --- | --- | --- |
-| Native Delivery | 独立 `.agentic-framework/verify/report.json`，不传 `--run-dir` | `check_delivery.py --native-delivery` 消费 PASS 的 v2 独立 Verify 与 integration Review。 | 不得伪造 `run_id`、Harness、Trust Gate 或 Run Artifact。 |
-| 完整 Runtime Run | 传 `--run-dir <run-dir>` 生成 Run-bound Verify Artifact。 | 完整 Runtime 的 Manifest、Journal、Capability 与 Trust Gate 证据链。 | 不得以独立报告替代 Run-bound Artifact。 |
-| Fast-Path 兼容别名 | 与 Native Delivery 相同的独立 v2 Verify 报告。 | 只服务尚未迁移的低风险调用；不构成独立默认路径。 | 不得声明 Runtime 证据。 |
+## 正式完整 Verify
 
-独立 Verify 是 Native v2 报告（change 2048）：顶层 `schema_version: 2` 与 `subject_id`，检查前后核对同一内容主体，检查期间输入变化或覆盖不完整时结果无效（不产生 PASS）。旧 v1 报告只按旧合同展示历史，不能作为新完成证据；交付门会用 `--subject-base` 重算当前内容并交叉核对 Review/Verify/当前三方一致。
-
-独立 Verify 只证明已执行的机器检查及其结果。`scope: run` Review 的交付必须走完整 Runtime Run（显式启用）；strict Review 在 Native 与 Runtime 均可交付，Verify 本身不能把无 Run 任务升级为 Trust Gate PASS。
-
-## 内置 spec drift 检查
-
-`verify.py` 始终检查代码改动与规格的关联。相关规格正文须引用改动代码路径；确实无需更新时，传 `--spec-drift-reason "<具体原因>"` 后重跑。
-
-- 规格包括 Change 的 proposal、design、tasks、Delta，长期 Specs、Issues 和 ADR。
-- Git 标准或委派流程在改动前记录 `base_sha`，后续显式传 `--diff-base <base_sha>`；已提交后的 clean 工作区也使用该基准。
-- SVN 直接检查工作副本（公共接口的本地节点状态：属性改动计入 tracked，未版本化目录折叠为单条 `?`），省略 `--diff-base`；两种版本控制都无法识别时返回 ERROR。
-- Git 与 SVN 并存的工作副本拒绝隐式选择：传 `--vcs-backend git|svn` 显式指定后端，否则失败关闭。
-- 最终报告引用 `.agentic-framework/verify/report.json` 中的 `spec_drift` 结果。
-
-遇到规格关联失败、忽略路径、来源版本问题或使用 SVN 时，读取 [规格关联与交付范围](reference/spec-drift-and-scope.md)。新 Change 写入 `openspec/changes/`，旧设计目录只作迁移输入。
-
-## Scoped Delivery 残留快照（显式模式）
-
-Native Delivery 若需保留预存的无关改动，必须在改动前冻结交付范围并采集残留快照。启用 Verify 时使用 `--save-baseline --delivery-scope <路径>`；未启用时按 [交付指南](../workflow-code-generation/reference/delivery-guide.md#scoped-delivery显式例外) 直接调用现有快照 API，不启动 Verify。采集前读取 [残留快照规则](reference/spec-drift-and-scope.md#scoped-delivery-残留快照显式模式)。
-
-`--ignore` 只影响规格漂移归类；独立的残留快照用于检查交付范围和预存内容。完整 Runtime Run 仍使用干净工作区。
-
-## 配置驱动
-
-三类检查（config 的 `type` 字段）：
-
-| type | 判定 | 用途 |
-| --- | --- | --- |
-| `exit_code` | 退出码 == `expect_code` | 编译必过、测试必过、自定义校验脚本 |
-| `forbid_pattern` | 命中的每行算一处违规 | 静态规范：禁用 API / 语法 / 硬编码 |
-| `count` | stdout 解析为数字按方向比 | 测试数不减少、文件不超长 |
-
-`baseline_aware: true` 的检查参与基线对比，**只判超出基线的新增违规**（历史遗留不阻塞）。`forbid_pattern` 命令用 `-H` 保留文件路径、不带行号。
-
-用法（`<skill-dir>` = 本 skill 安装目录）：
+实现和测试完成后，在改动所在 worktree 运行全部适用检查，不等待 LLM Review。任务质量门、合并前与集成后最终 Review 前均须验证。以下为有配置的 Git 示例，`<skill-dir>` 为本 Skill 安装目录：
 
 ```bash
-# 改动前采基线
+# 改动前
 python <skill-dir>/scripts/verify.py --save-baseline .agentic-framework/verify/baseline.json
-# 改动后验证并对比
-python <skill-dir>/scripts/verify.py --baseline .agentic-framework/verify/baseline.json
+# 改动后
+python <skill-dir>/scripts/verify.py --baseline <repo-root>/.agentic-framework/verify/baseline.json --diff-base <base_sha>
 ```
 
-退出码：`0` 全过；`1` 有新增违规或 spec drift（进修复循环）；`2` 门禁自身出错（先排查配置）。
+- **Native Delivery 与 Fast-Path 兼容别名**：不传 `--run-dir`，各工作区独立写 `.agentic-framework/verify/report.json`（`schema_version: 2`、`subject_id`）。检查前后核对同一内容主体；输入变化或覆盖不完整不能 PASS。v1 独立报告不能作为新完成证据。`check_delivery.py` 重算当前主体（Git 用 `--subject-base`，SVN 用工作副本根 revision），须与 integration Review 和 Verify 一致。不得声明 Runtime 证据。
+- **完整 Runtime Run**：正式验证传 `--run-dir <run-dir>`，生成绑定 Run 的 v1 Envelope；Task 验证另传 `--task-id <id> --attempt <n>`。不得以独立报告代替 Run Artifact。`scope: run` 仅适用此路径；`strict` 本身不要求 Runtime。
 
-配置项目：`cp <skill-dir>/reference/verify.config.example.json verify.config.json`，按技术栈改 `command`；`.agentic-framework/` 加进忽略配置（Git → `.gitignore`，SVN → `svn:ignore`）。**怎么写配置、怎么接入自己的脚本见 [reference/config-guide.md](reference/config-guide.md)。**
+### 结果与失败处理
 
-## 配置维护模式（用户触发）
+报告引用本次 `spec_drift`（Runtime 在 `payload` 内）。Verify 只证明已运行的机器检查，不代替任务验收、Review、合并批准或 Trust Gate。
 
-用户要求初始化、刷新配置或运行 `/verify-config` 时，先读取 [配置写入规则](reference/config-write-policy.md) 和 [配置维护步骤](reference/config-maintenance.md)，再执行：
-
-检查仓库证据 → 生成或刷新 → 校验结构 → 试运行 → 确认弱化类变更 → 写入版本控制。
-
-实现期间冻结既有检查、`ignore_paths`、`local_exclude_dirs` 和基线。本地目录排除的格式、保护与旧基线兼容规则见 [配置指南](reference/config-guide.md#本地目录排除local_exclude_dirs)。本次实现产生新检查入口时，追加前先读取 [配置写入规则](reference/config-write-policy.md)，确认入口已独立试运行，并使用唯一 `name`、非空 `_note` 和显式 `baseline_aware: false`。追加后使用原基线验证。
-
-涉及外部 PR 或不可信分支时，先按信任边界确认配置，不自动进入维护模式。
-
-## 执行规则
-
-1. 开发及修复循环按上方「开发反馈与正式验证」运行定向检查；启用 Verify 后，实现和测试完成、进入任务质量门时，在改动所在 worktree 运行正式完整 Verify，不等待 LLM Review。
-2. 启用 Verify 时，正式完整 Verify 全过（exit 0）→ 允许 merge；未启用时按任务验收和定向测试结果推进，不伪造 Verify 报告。
-3. **exit 1**（检查失败：编译、测试或新增违规）→ 回实现改代码重跑，有限轮次仍 FAIL → 标 `需人工` + 附输出。**不停其他并行 task**。
-4. **exit 2**（验证工具出错：工具缺失、正则非法或基线损坏）→ 标 `需人工`，排查配置或环境。
-5. 无 config → 只跑内置门禁，汇报「未做项目自定义机器验证」，并提示可运行 `/verify-config` 初始化。
-6. `spec_drift` FAIL → 更新对应 Change（`proposal.md` / `design.md` / Delta / `tasks.md`，正文引用改动代码路径）、长期 Specs、Issues 或 ADR，或补 `--spec-drift-reason` 后重跑。
-
-## 与 workflow-code-generation 集成
-
-仅在用户明确启用 Verify 时执行下表；默认不采基线、不运行 Verify，也不因缺少配置或报告阻塞任务。
-
-| 时机 | 动作 |
+| 退出码 | 动作 |
 | --- | --- |
-| 动代码前（Native Delivery／Fast-Path 兼容别名／Phase 0） | 有 config → `--save-baseline` 采基线（同时快照当时的 changed files 作为 S0） |
-| Task 合并前、Native Delivery 或 Runtime 最终 Review 前 | 有 config → `--baseline <repo-root>/.agentic-framework/verify/baseline.json --diff-base <base_sha>`；无 config → `--diff-base <base_sha>`。Native Delivery 不传 `--run-dir`；完整 Runtime Run 必须传。SVN 模式 spec drift 读 `svn status`，`--diff-base` 省略。有不想提交的本地改动 → 追加 `--ignore <glob>`（或 config `ignore_paths`） |
+| `0` | 正式检查通过，继续其余门禁 |
+| `1` | 按失败输出修复，可先定向检查，放行前重跑完整 Verify。有限轮次仍失败则标「需人工」并附输出，不停其他并行 Task |
+| `2` | 门禁自身出错，标「需人工」，排查工具、环境、配置或基线，不按业务失败处理 |
 
-> 下放执行在 worktree 内，基线须用**主仓库根绝对路径** `--baseline <repo-root>/.agentic-framework/verify/baseline.json`（worktree 看不到未提交的基线）。
->
-> **基线读多写一、并发安全**：`--save-baseline` 只在动代码前单点写一次，并行 task 验证时一律**只读对比**、不改基线；report 默认写各自 worktree 的 `.agentic-framework/verify/report.json`（相对 cwd）。worktree 隔离是为了隔离代码改动，不是为了基线。
+`spec_drift` 失败时，更新 `openspec/changes/` 下相关 Change、长期 Specs、Issues 或 ADR，正文引用改动代码路径；确实无需更新才传 `--spec-drift-reason "<具体原因>"` 重跑。处理漂移失败、路径忽略、来源版本或 SVN 前，读 [规格关联与交付范围](reference/spec-drift-and-scope.md)。`--ignore <glob>` 与 `ignore_paths` 只影响漂移归类，不缩减构建、测试或残留快照范围。
 
-## 强制规则
+## 配置维护模式
 
-| 规则 | 说明 |
-| --- | --- |
-| 客观优先 | 能机器判定的，不接受口头「应该没问题」 |
-| 只追新增 | 基线下历史违规不阻塞，本次不得新增 |
-| 文档同步 | 改代码但不改规格 / 任务 / ADR 时，必须写明无需更新原因 |
-| 无侵入 | 无 config 时仅运行内置门禁，不跑项目自定义命令 |
-| 配置保护 | 不得为过门删测试 / 放宽配置 |
-| 写入受限 | 既有检查、`ignore_paths` 和 `local_exclude_dirs` 在实现期冻结；只有已试运行、带非空 `_note` 的新入口可追加显式 `baseline_aware: false` 检查，验证失败后不得重采基线 |
+仅用户要求初始化、刷新或运行 `/verify-config` 时，先读 [配置写入规则](reference/config-write-policy.md) 和 [配置维护步骤](reference/config-maintenance.md)。依据仓库证据生成或刷新，校验结构并试运行；弱化变更须先获用户确认，再写入并纳入版本控制。将 `.agentic-framework/` 加入 Git 或 SVN 忽略配置。
 
-## 信任边界
+检查类型及 `local_exclude_dirs` 保护、基线兼容详见 [配置指南](reference/config-guide.md)。`exit_code` 对照 `expect_code`；启用 `baseline_aware` 后，`forbid_pattern` 只追新增（用 `-H` 保留路径、不带行号），`count` 同时检查变化方向与绝对阈值。
 
-`command` 经 `shell=True` 执行，**仅自己信任的仓库自动跑**；审外部 PR / 不可信分支时先人工确认配置内容，不自动执行。
+**实现期间**，冻结既有检查、`ignore_paths`、`local_exclude_dirs` 和基线。不得删测试、放宽配置或失败后重采基线。仅本次实现产生新入口时，先按配置写入规则核实受限例外：已有配置和改动前基线、独立试运行成功、唯一 `name`、非空 `_note`、显式 `baseline_aware: false`。只追加，用原基线重验。

@@ -25,7 +25,7 @@ Agentic Engineering Framework 以一个 Shared Core 支撑两个独立生命周�
 
 - [2052：以远程 main 为基线整合评测与 Runtime 修复](changes/archive/2052-2026-10-25-main-integration/proposal.md)（Native v2 与显式 Runtime、嵌套目录边界、跨平台验证及证据限制）
 
-- [2048：简化默认执行流程，收窄 Runtime 使用范围](changes/archive/2026-10-05-native-first-runtime-simplification/proposal.md) · [设计与实施阶段](changes/archive/2026-10-05-native-first-runtime-simplification/design.md)（已实施并归档：默认 Native、显式 Runtime、纯 SVN 串行交付与 v2 证据链）
+- [2048：简化默认执行流程，收窄 Runtime 使用范围](changes/archive/2048-2026-10-05-native-first-runtime-simplification/proposal.md) · [设计与实施阶段](changes/archive/2048-2026-10-05-native-first-runtime-simplification/design.md)（已实施并归档：默认 Native、显式 Runtime、纯 SVN 串行交付与 v2 证据链）
 
 ## 任务路由
 
@@ -34,7 +34,7 @@ Agentic Engineering Framework 以一个 Shared Core 支撑两个独立生命周�
 - 双 Profile、Shared Core 和整体架构：[`framework-unification.md`](specs/backend/engineering/tech/framework-unification.md)
 - Tooling DAG、状态与恢复：[`workflow-control`](specs/backend/framework/workflow-control/overview.md)
 - Production 阶段门、Review 与 Verification：[`quality-gates`](specs/backend/framework/quality-gates/overview.md)
-- 项目知识、迁移和公共知识边界：[`knowledge-management`](specs/backend/framework/knowledge-management/overview.md)
+- 项目知识、迁移和公共知识边界：[`knowledge-management`](specs/backend/framework/knowledge-management/overview.md)；[项目知识驱动验证](specs/backend/engineering/tech/knowledge-management.md#57-项目知识驱动验证)（判据、验证地图和复跑边界）。
 - 安装、Manifest 与 Registry：[`install-agentic-framework`](specs/backend/framework/install-agentic-framework/overview.md)
 - 会话指标与质量收敛分析：[`session-telemetry`](specs/backend/framework/session-telemetry/overview.md)
 - Run Envelope、证据链、恢复与 Trust Model：[`machine-verifiable-agent-runtime`](specs/backend/engineering/tech/machine-verifiable-agent-runtime/spec.md)
@@ -49,7 +49,7 @@ Agentic Engineering Framework 以一个 Shared Core 支撑两个独立生命周�
 ## 外部参考
 
 - 知识库三篇实践文章的内容分类、操作流程、治理注意点与框架借鉴候选（归档导航已试点，严格验收未通过，其余候选未实施）：[`external-reference-knowledge-base-practices.md`](specs/backend/engineering/tech/external-reference-knowledge-base-practices.md)
-- 同类框架对比、近两个月模型与平台动态、项目证据缺口及候选路线（2026-10-25 快照）：[`external-reference-agentic-landscape-2026-10.md`](specs/backend/engineering/tech/external-reference-agentic-landscape-2026-10.md)
+- 同类框架对比、近两个月模型与平台动态、项目证据缺口及候选路线（2026-10-25 快照）：[`external-reference-agentic-landscape-2026-10.md`](specs/backend/engineering/tech/external-reference-agentic-landscape-2026-10.md)。快照中关于严格审查、并行或恢复自动启用 Runtime 的描述已不适用；当前以[执行路由](../skills/workflow-code-generation/scripts/workflow_control.py)的 `select_execution_route` 为准。
 - 多 Agent 协作样例（AWS sample-codex-agent-team）协议设计逐文件解读、维度级对比与补强点候选：[`external-reference-sample-codex-agent-team.md`](specs/backend/engineering/tech/external-reference-sample-codex-agent-team.md)
 - HarnessX Agent Harness Foundry 的组合模型、轨迹驱动演化、模型共演化、证据边界及适配候选：[`external-reference-harnessx.md`](specs/backend/engineering/tech/external-reference-harnessx.md)
 - Alibaba skill-up 的 Skill 评测、with/without 基线、对话式演进、与 HarnessX 的分层对比及试点候选：[`external-reference-skill-up.md`](specs/backend/engineering/tech/external-reference-skill-up.md)

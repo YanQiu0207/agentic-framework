@@ -4,6 +4,8 @@
 
 > 关于 Agentic Engineering 方法论的完整推导，参见 [《从第一性原理思考 Agentic Engineering》](./agentic_engineering.md)。本框架是该文章的实践落地。
 
+效果评估：[工作流盲测](evaluation/behavior.md) · [QuixBugs 修复实验](evaluation/quixbugs/README.md) · [真实任务与七天返工](evaluation/real-task-cases/README.md)。
+
 ## 快速开始
 
 ### 1. 克隆仓库

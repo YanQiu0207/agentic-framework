@@ -18,7 +18,7 @@ import native_delivery
 import task_ast
 import workspace_residue
 import governance_profile
-from typing import Sequence
+from typing import Iterator, Sequence
 
 PHASES = ("plan", "delivery", "archive")
 DEPENDENCY_RE = re.compile(
@@ -91,7 +91,9 @@ GENERATED_KNOWLEDGE_NAMES = {
     "dependencies.md",
     "storage.md",
     "config.md",
+    "verification.md",
 }
+SOURCE_FIELDS = ("source_ref", "source_paths", "generated_at")
 QUICK_STATUS_RE = re.compile(
     r"^\s*(?:\*\*)?状态(?:\*\*)?\s*[:：]\s*Quick\s+Draft\s*$",
     re.IGNORECASE,
@@ -762,14 +764,33 @@ def _yaml_metadata_fields(path: Path, entity_name: str) -> dict[str, str]:
             continue
         key, value = stripped.split(":", 1)
         active_key = key.strip()
-        if active_key in {"source_ref", "source_paths", "generated_at"}:
+        if active_key in SOURCE_FIELDS:
             fields[active_key] = value.strip()
     return fields
+
+
+def generated_knowledge_documents(root: Path) -> Iterator[Path]:
+    """Share the same document scope for archive and freshness checks."""
+    for document in root.rglob("*.md"):
+        if document.name not in GENERATED_KNOWLEDGE_NAMES:
+            continue
+        parts = document.relative_to(root).parts
+        if "custom" in parts:
+            continue
+        # A map belongs to <domain>/<module>, not to engineering guides.
+        if document.name == "verification.md" and (
+            len(parts) != 3 or parts[0] == "engineering"
+        ):
+            continue
+        yield document
 
 
 def _generated_metadata(document: Path, root: Path) -> dict[str, str]:
     """Return per-file metadata, falling back to the nearest domain meta.yaml."""
     fields = _frontmatter_fields(document)
+    # Verification maps can track a different entry point than the module.
+    if document.name == "verification.md" and any(key in fields for key in SOURCE_FIELDS):
+        return fields
     current = document.parent
     while current == root or root in current.parents:
         registry = current / "meta.yaml"
@@ -831,17 +852,9 @@ def _validate_project_knowledge(repo: Path) -> list[Finding]:
     for root in generated_roots:
         if not root.is_dir():
             continue
-        for document in root.rglob("*.md"):
-            if document.name not in GENERATED_KNOWLEDGE_NAMES:
-                continue
-            if "custom" in document.relative_to(root).parts:
-                continue
+        for document in generated_knowledge_documents(root):
             fields = _generated_metadata(document, root)
-            missing = [
-                field
-                for field in ("source_ref", "source_paths", "generated_at")
-                if not fields.get(field)
-            ]
+            missing = [field for field in SOURCE_FIELDS if not fields.get(field)]
             if missing:
                 findings.append(
                     _finding(

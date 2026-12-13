@@ -807,6 +807,51 @@ class ValidateChangeCliTest(unittest.TestCase):
             errors = json.loads(result.stdout)["errors"]
             self.assertIn("OPSX051", {item["rule_id"] for item in errors})
 
+    def test_archive_checks_optional_module_verification_maps(self) -> None:
+        """Only module maps need a complete, single source of metadata."""
+        with self.copied_repo("valid-standard") as repo:
+            specs = repo / "openspec/specs"
+            for parent in (
+                specs / "frontend/engineering/tech",
+                specs / "backend/orders/api/custom",
+                specs / "backend/orders",
+                repo / CHANGE,
+                repo / "openspec/changes/archive/old",
+            ):
+                parent.mkdir(parents=True, exist_ok=True)
+                (parent / "verification.md").write_text("# Notes", encoding="utf-8")
+
+            def missing_sources() -> set[str]:
+                result = self.run_repo(
+                    repo, "archive", json_output=True, target=archive_target()
+                )
+                errors = json.loads(result.stdout)["errors"]
+                self.assertEqual(int(bool(errors)), result.returncode)
+                return {item["path"] for item in errors if item["rule_id"] == "OPSX051"}
+
+            self.assertEqual(set(), missing_sources())
+            ui = specs / "frontend/orders/cart/verification.md"
+            api = specs / "backend/orders/api/verification.md"
+            ui.parent.mkdir(parents=True)
+            ui.write_text("# Cart", encoding="utf-8")
+            api.write_text("# API", encoding="utf-8")
+            self.assertEqual(
+                {p.relative_to(repo).as_posix() for p in (ui, api)}, missing_sources()
+            )
+
+            ui.write_text(
+                "---\nsource_ref: git:abcdef\nsource_paths:\n    - cart.py\n"
+                "generated_at: 2026-12-13\n---\n# Cart", encoding="utf-8",
+            )
+            (api.parent.parent / "meta.yaml").write_text(
+                "services:\n    api:\n        source_ref: git:abc123\n"
+                "        source_paths:\n            - api.py\n        generated_at: 2026-12-13\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(set(), missing_sources())
+            api.write_text("---\nsource_ref: git:abcdef\n---\n# API", encoding="utf-8")
+            self.assertEqual({api.relative_to(repo).as_posix()}, missing_sources())
+
     def test_external_openspec_link_is_allowed(self) -> None:
         """The project-level openspec link is the sole allowed path reparse point."""
         with self.copied_repo("valid-standard") as temporary_repo:

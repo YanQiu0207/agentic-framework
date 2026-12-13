@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import stat
 import sys
 from pathlib import Path
 from typing import Any, Sequence
 
 ROUTES = frozenset({"fast-path", "standard", "strict"})
 FOLLOW_UP_STATUSES = frozenset({"pending", "no-rework", "reworked"})
+REGRESSION_KINDS = ("revert", "fix-forward", "review-miss")
 TOKEN_FIELDS = ("input", "output", "cache_read", "cache_write")
 
 
@@ -41,7 +44,43 @@ def _require_nonnegative_int(value: dict[str, Any], name: str) -> int:
     return item
 
 
-def validate_case(case: dict[str, Any], outcome: dict[str, Any]) -> None:
+def _validate_regressions(
+    follow_up: dict[str, Any], profile: str | None, case_dir: Path | None, task_id: str
+) -> None:
+    events = follow_up.get("regressions", [])
+    if not isinstance(events, list):
+        raise BenchmarkError("follow_up.regressions must be an array")
+    if not events:
+        return
+    if follow_up["status"] != "reworked" or not profile or case_dir is None:
+        raise BenchmarkError(
+            "regressions require reworked status, review.profile and case directory"
+        )
+    if case_dir.name != task_id or task_id in (".", ".."):
+        raise BenchmarkError("regression task_id must match its directory name")
+    seen = {"case.json", "outcome.json"}
+    for event in events:
+        if not isinstance(event, dict) or event.get("kind") not in REGRESSION_KINDS:
+            raise BenchmarkError("regression kind is invalid")
+        commit = _require_string(event, "introduced_by")
+        if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}|svn:[1-9][0-9]*", commit):
+            raise BenchmarkError("introduced_by requires a full Git SHA or svn:<revision>")
+        _require_string(event, "evidence")
+        name = _require_string(event, "replay_file")
+        if not re.fullmatch(r"[\w.-]*[\w-]", name) or name.casefold() in seen:
+            raise BenchmarkError("replay_file must be a unique local filename")
+        seen.add(name.casefold())
+        try:
+            info = (case_dir / name).lstat()
+        except OSError as error:
+            raise BenchmarkError("cannot inspect replay_file") from error
+        if not stat.S_ISREG(info.st_mode) or not info.st_size:
+            raise BenchmarkError("replay_file requires a non-empty regular file")
+
+
+def validate_case(
+    case: dict[str, Any], outcome: dict[str, Any], case_dir: Path | None = None
+) -> None:
     """Validate one manually curated task and its delivery outcome."""
     if case.get("schema_version") != 1 or outcome.get("schema_version") != 1:
         raise BenchmarkError("schema_version must be 1")
@@ -67,6 +106,10 @@ def validate_case(case: dict[str, Any], outcome: dict[str, Any]) -> None:
         raise BenchmarkError("outcome.review must be an object")
     for name in ("p0_count", "p1_count", "rounds"):
         _require_nonnegative_int(review, name)
+    if "profile" in review and review["profile"] not in (
+        "lightweight", "standard", "strict"
+    ):
+        raise BenchmarkError("review.profile is invalid")
     follow_up = outcome.get("follow_up")
     if not isinstance(follow_up, dict):
         raise BenchmarkError("outcome.follow_up must be an object")
@@ -74,6 +117,7 @@ def validate_case(case: dict[str, Any], outcome: dict[str, Any]) -> None:
         raise BenchmarkError("outcome.follow_up.status is invalid")
     if follow_up.get("window_days") != 7:
         raise BenchmarkError("outcome.follow_up.window_days must be 7")
+    _validate_regressions(follow_up, review.get("profile"), case_dir, task_id)
     refs = outcome.get("session_refs")
     if not isinstance(refs, list) or not refs:
         raise BenchmarkError("outcome.session_refs must be a non-empty array")
@@ -96,7 +140,7 @@ def load_records(cases_root: Path) -> list[tuple[dict[str, Any], dict[str, Any],
             continue
         case = _load_object(case_path)
         outcome = _load_object(outcome_path)
-        validate_case(case, outcome)
+        validate_case(case, outcome, case_path.parent)
         records.append((case, outcome, case_path.parent))
     if not records:
         raise BenchmarkError("no completed task records found")
@@ -133,6 +177,7 @@ def _empty_summary() -> dict[str, Any]:
         "review_rounds": 0,
         "follow_up_observed": 0,
         "reworked": 0,
+        "regression_counts": dict.fromkeys(REGRESSION_KINDS, 0),
         "active_seconds": 0.0,
         "tokens": {name: 0 for name in TOKEN_FIELDS},
     }
@@ -181,6 +226,7 @@ def build_report(
 ) -> dict[str, Any]:
     """Join task outcomes to telemetry and summarize each workflow route."""
     groups = {route: _empty_summary() for route in sorted(ROUTES)}
+    regressions = []
     seen_sessions: set[tuple[str, str]] = set()
     for case, outcome, path in records:
         summary = groups[case["route"]]
@@ -194,6 +240,19 @@ def build_report(
         if follow_up["status"] != "pending":
             summary["follow_up_observed"] += 1
             summary["reworked"] += follow_up["status"] == "reworked"
+        for event in follow_up.get("regressions", []):
+            summary["regression_counts"][event["kind"]] += 1
+            regressions.append(
+                {
+                    "task_id": case["task_id"],
+                    "route": case["route"],
+                    "review_profile": outcome["review"]["profile"],
+                    "kind": event["kind"],
+                    "introduced_by": event["introduced_by"],
+                    "evidence": event["evidence"],
+                    "replay_file": event["replay_file"],
+                }
+            )
         for ref in outcome["session_refs"]:
             identity = (ref["source"], ref["session"])
             if identity in seen_sessions:
@@ -211,6 +270,8 @@ def build_report(
         ):
             overall[name] += summary[name]
         overall["active_seconds"] += summary["active_seconds"]
+        for kind in REGRESSION_KINDS:
+            overall["regression_counts"][kind] += summary["regression_counts"][kind]
         for name in TOKEN_FIELDS:
             overall["tokens"][name] += summary["tokens"][name]
     return {
@@ -218,6 +279,7 @@ def build_report(
         "artifact_type": "real-task-benchmark-report",
         "total": _rates(overall),
         "routes": {route: _rates(summary) for route, summary in groups.items()},
+        "regressions": regressions,
     }
 
 
@@ -246,6 +308,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             validate_case(
                 _load_object(case_dir / "case.json"),
                 _load_object(case_dir / "outcome.json"),
+                case_dir,
             )
             print("PASS")
             return 0

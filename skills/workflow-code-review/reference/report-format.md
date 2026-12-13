@@ -61,7 +61,7 @@
 | 完整 Runtime Run | 独立 Judge 生成 `.agentic-framework/runs/<run-id>/artifacts/review-run.json` | Envelope `payload` 中的裁决字段，`scope: "run"`、`review_profile: "strict"` | 必须提供 `run-context.json`，可按 Runtime 合同声明 Run 绑定证据。 |
 | Fast-Path 兼容别名 | `comprehensive-reviewer` 生成独立 `review-report.json`，由编排方原样保存 | v2 顶层字段，`scope: "integration"`、`review_profile: "lightweight"` | 仅为迁移兼容；不是新的默认执行合同，也不得声明 Runtime 证据。 |
 
-无 Run 的 Native Delivery Review 使用以下 v2 扁平 JSON（`subject_id` 取自 workflow-verification 的公共内容标识，与被审内容绑定）；`check_delivery.py --native-delivery` 只接受 v2 合同：
+Native 集成交付只接受 v2 扁平 JSON，`subject_id` 按 [派发时的基准](reviewer-prompts.md#reviewer-提示模板) 计算：
 
 ```json
 {
@@ -114,5 +114,5 @@
 | `scope` | `task` / `integration` / `run` | 与「审核 Scope」定义一致 |
 | `review_profile` | `lightweight` / `standard` / `strict` | 与调用方传入的档位一致 |
 | `round` | 整数 | 与「轮次」字段一致：首审为 0，复审第 N 轮记 N |
-| `schema_version` / `subject_id` | `2` / `sha256:<64-hex>` | Native v2 必填；与 Verify 报告和交付门重算的当前内容为同一主体（change 2048） |
+| `schema_version` / `subject_id` | `2` / `sha256:<64-hex>` | Native v2 必填；与交付门重算的当前内容一致，启用 Verify 时还须与其报告一致 |
 | `implementer_actor` / `judge_actor` / `independence_basis` | 非空字符串（仅 strict） | 独立 Judge 声明，implementer 与 judge 不同且依据非空。只证明流程分离，不保证强身份隔离或语义正确性 |

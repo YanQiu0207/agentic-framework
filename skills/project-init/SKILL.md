@@ -170,7 +170,7 @@ openspec/
     └── index.md
 ```
 
-不要预先创建空的 `business/`、`frontend/`、`backend/` 或 `common/`；在真实知识首次产生时再创建。
+不要预先创建空的 `business/`、`frontend/`、`backend/` 或 `common/`；在真实知识首次产生时再创建。初始化不批量生成 `verification.md`；按[功能验证地图](../project-knowledge/reference/verification-map.md)在首次验证相关功能时按需发现入口。
 
 三个索引保持精简：
 

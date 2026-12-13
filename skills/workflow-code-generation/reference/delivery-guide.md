@@ -14,14 +14,14 @@ Verify 是否执行统一按主 Skill 步骤 1.5；本指南完整 Verify、基�
 2. 核对修改范围，收口已知的 Change 文档、规格关联、知识影响说明及可提前完成的文档更新；按下方「使用文档与核心流程验收」完成适用检查，未达成的验收不得提前勾选。
 3. 按原流程执行定向测试、前端验证、最终 Review 和后续交付步骤；仅在启用时执行正式完整 Verify。检查分类与证据边界以 `workflow-verification` 的「开发反馈与正式验证」为准。
 
-启用 Verify 后，Review 修复、知识同步、任务状态更新或归档等后续操作若改变受验证主体，仍须按现有主体绑定合同重新完整验证，不得复用失效报告或调整指纹排除规则。本顺序不取消后续沉淀、知识同步、归档和交付门，也不保证每个 Change 只运行一次完整 Verify。
+Git 下 Native 交付门（含轻量兼容路径）追加 `--subject-base <base_sha>`，与审查和已启用的 Verify 使用同一改动前基准。修复、知识同步、任务状态更新或归档改变内容主体时，审查方须核对差异并重新出具绑定当前内容的报告；启用 Verify 时还须重跑完整验证。不得改写报告、复用失效证据或调整指纹排除规则。
 
 ## 使用文档与核心流程验收
 
 轻量与标准交付均适用：
 
 - 新增或改变用户可见的使用方式（命令、参数、配置、安装、升级或操作路径）时，同步已有使用文档；无适用文档时补充最小使用说明，不另建重复手册。纯内部重构且外部行为不变时，不要求新增教程。
-- 按使用文档中的实际步骤运行核心流程，对照已确认需求与验收标准检查预期结果；在现有交付说明或证据报告中记录文档路径、必要前置条件、实际步骤、结果与证据。失败则修复后重验；无法执行时说明阻塞原因和补验方式，不得声称该流程已验证。
+- 按使用文档和[真实入口验证](../../workflow-verification/reference/behavior-proof.md)复跑核心流程，对照已确认需求与验收标准检查预期结果；在现有交付说明或证据报告中记录文档路径、必要前置条件、实际步骤、结果与证据。失败则修复后重验；无法执行时说明阻塞原因和补验方式，不得声称该流程已验证。
 - Agent 负责可客观执行的验证并提供证据；产品是否符合真实意图、体验是否满意，由用户判断。仅在确有此类待确认项时提供可操作的验收路径，不要求所有任务新增人工批准或等待。尚未确认的结果不得标为「用户已验收」，既有批准、失败停止与交付门要求保持不变。
 
 ## 轻量交付（Fast-Path 兼容）
@@ -39,7 +39,7 @@ Verify 是否执行统一按主 Skill 步骤 1.5；本指南完整 Verify、基�
    结论为 `NEEDS_CHANGES`（存在 keep 的 P0 / P1）→ 自行修复、运行相关定向测试，启用 Verify 时再重跑完整验证，再按 `mode: re-review` 定向复核，最多 10 轮；禁止启动第二次全量首审。
 6. **交付前沉淀检查**：见下方[「交付前沉淀检查」](#交付前沉淀检查)（强制，Fast-Path 不豁免）。
 7. **提交**：将本次改动提交本地 git（push / `svn commit` 由用户决定）；用户明确要求不提交时，在交付报告标注「未提交待用户处理」。
-8. **交付门（机器判定）**：Fast-Path 兼容别名免传 spec / tasks 与 `--run-dir`，但必须传由审查流程生成的 lightweight integration Review 与长期知识影响结论：命中时运行 `python <本 skill 目录>/scripts/check_delivery.py --review-report <review-report.json> --knowledge-impact hit`；未命中时运行 `python <本 skill 目录>/scripts/check_delivery.py --review-report <review-report.json> --knowledge-impact none --knowledge-impact-reason "<具体理由>"`。
+8. **交付门（机器判定）**：Fast-Path 兼容别名免传 spec / tasks 与 `--run-dir`，但必须传由审查流程生成的 lightweight integration Review 与长期知识影响结论：除已获授权的既有领域知识澄清按 [project-knowledge](../../project-knowledge/SKILL.md) §7.1、§9 处理外，有长期影响须转入 Change 流程；兼容参数 `--knowledge-impact hit` 不代替同步。无长期影响时运行 `python <本 skill 目录>/scripts/check_delivery.py --review-report <review-report.json> --knowledge-impact none --knowledge-impact-reason "<具体理由>"`。
 
    门禁校验 `scope: integration` 的 lightweight Review（P0／P1 = 0）、工作区干净与知识影响结论。启用 Verify 时追加 `--require-verify --verify-report <report.json>`，校验真实报告后才可输出兼容裁决 `fast-path-pass`；未启用时输出跳过状态，不伪造 Verify 或 Trust Gate PASS。
 
@@ -59,15 +59,13 @@ Verify 是否执行统一按主 Skill 步骤 1.5；本指南完整 Verify、基�
 
    `runtime-run` 传 `--run-dir <run-dir>` 生成 Run 级 Verify Artifact；`native-delivery` 生成独立 Verify 报告，不创建 Run Artifact。
 
-   有 config 时必须传 `--baseline <repo-root>/.agentic-framework/verify/baseline.json --diff-base <base_sha>`；无 config 时必须传 `--diff-base <base_sha>` 触发内置 spec drift 检查。
+   有配置时传 `--baseline <repo-root>/.agentic-framework/verify/baseline.json`。无论有无配置，Git 都传 `--diff-base <base_sha>`；SVN 省略该参数。
 
    FAIL → 派 fix Agent 修复后重验；仍 FAIL 标 `需人工`。
 3. **前端验证**：若涉及 UI / 样式 / `.tsx` / 用户操作路径，加载 `bp-frontend-taste` 后再用 `frontend-playwright-verification` 做浏览器验证。失败则修复并回到第 2 步重验。
 4. **一次最终审核**：对本次全部变更调用一次 `workflow-code-review`（`mode: initial`）。
 
-   `native-delivery` 产出无 Run 的 v2 `scope: integration` 报告，默认 `review_profile: standard`；任务声明 `strict` 时使用 `strict`，由独立 Judge 提供 `implementer_actor`、`judge_actor`、`independence_basis` 三项独立性声明。报告的 `subject_id` 绑定当前被审内容；启用 Verify 时两者须一致。`runtime-run` 固定产出绑定 Run Context 的 `scope: run`、`review_profile: strict` Envelope。
-
-   Artifact 必须由审查流程生成：`standard` 可由 `comprehensive-reviewer` 自证，`strict` 必须由未参与实现的独立 Judge 裁决；implementer 不得手写或改写 Artifact。
+   Native 出具绑定当前内容的 v2 `scope: integration` 报告。Production 或任一任务声明 `strict` 时使用 `strict`，由独立 Judge 裁决；否则用 `standard`，由 `comprehensive-reviewer` 裁决。Runtime 固定为绑定 Run Context 的 `strict`、`scope: run` Envelope。独立 Judge 不得参与实现，须提供 `implementer_actor`、`judge_actor`、`independence_basis`。实现者不得手写或改写报告。
 
    存在 keep 的 P0 / P1 时派 fix agent 修复、运行相关定向测试，启用 Verify 时再重跑完整验证，再按 `mode: re-review` 只复核 finding 和修复 diff；最多 10 轮，禁止启动第二次全量首审。
 5. **交付前沉淀检查**：见下方[「交付前沉淀检查」](#交付前沉淀检查)，执行统一知识影响检查，并逐条核销步骤 3 / Phase 1 预留的「intent 沉淀」任务。命中长期知识影响时记录目标 `openspec/specs/` 或 `openspec/issues/` 及同步状态；Fast-Path 未创建 Change 时必须说明无长期知识影响的理由。
@@ -85,7 +83,7 @@ Verify 是否执行统一按主 Skill 步骤 1.5；本指南完整 Verify、基�
 
    `native-delivery` 运行 `python <本 skill 目录>/scripts/check_delivery.py --native-delivery --native-delivery-verdict <repo>/.agentic-framework/native-delivery/verdict.json --tasks <archived-tasks.md> --spec <archived-proposal.md> --review-report <review-report.json> --knowledge-impact hit|none`；`none` 时追加 `--knowledge-impact-reason "<具体理由>"`。
 
-   该门要求由审查流程生成的无 Run v2 integration Review（standard，或任务声明 strict 时的 strict），校验当前内容主体和 strict 独立性声明。启用 Verify 时追加 `--require-verify --verify-report <verify-report.json>`，校验同一 `subject_id` 后生成有界 Verdict；未启用时不生成依赖 Verify 的 Verdict，如实输出跳过状态。不得声明 Trust Gate 或 Harness 能力。**交付报告只能逐字引用 `check_delivery.py` 成功执行的原始 stdout，不得自行归纳为「交付门 PASS」或等价措辞。** 缺少归档路径、干净 Git 状态或有效 Review 或已启用的 Verify Artifact，或命令非 0 时，禁止任何「交付门 PASS」类表述；必须改报实际缺失项或失败输出。
+   该门校验 Native v2 集成 Review、当前主体和 strict 独立性声明。启用 Verify 时追加 `--require-verify --verify-report <verify-report.json>`，校验同一 `subject_id` 后生成有界 Verdict；未启用时不生成依赖 Verify 的 Verdict，如实报告跳过。不得声明 Trust Gate 或 Harness 能力。交付报告只能逐字引用 `check_delivery.py` 成功执行的原始 stdout，不得概括为「交付门 PASS」。缺归档路径、干净 Git 状态、有效 Review 或已启用的 Verify 产物，或命令非 0 时，只报缺失项或失败输出。
 
    非 0 → 回对应步骤修复后重跑。
 9. 按[「统一交付证据格式」](#统一交付证据格式)交付，等用户验收 `需人工` / `阻塞` 项的处理。
@@ -130,9 +128,9 @@ SVN 传 `backend="svn"`，第二个参数 `diff_base` 可传空字符串。与 V
 
 ## 交付前沉淀检查
 
-Fast-Path 与标准交付都执行此检查。
+Fast-Path 与标准交付都按 [project-knowledge](../../project-knowledge/SKILL.md) §9 执行此检查。复跑路径有长期变化时，核对[功能验证地图](../../project-knowledge/reference/verification-map.md)是否需要同步。
 
-逐条检查「架构决策」「放弃方案」「新增红线约束」三个信号，并逐行作答「命中 → 已沉淀到 <具体 ADR / spec 章节>」或「未命中」。命中则更新相关 `proposal.md`、`design.md` 或长期 Specs；当前无法完成时在 `tasks.md` 建「intent 沉淀」任务。
+逐项核对架构决策、放弃方案、新增红线约束等信号，按 §9 报告命中项或无影响理由。命中则更新相关 `proposal.md`、`design.md` 或长期 Specs；当前无法完成时在 `tasks.md` 建「intent 沉淀」任务。
 
 ## 统一交付证据格式
 
