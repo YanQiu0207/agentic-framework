@@ -29,6 +29,8 @@ description: 代码修改的统一入口；新增功能、修复、优化或重�
 
 所有路径在实现中、修复后和交付前运行已有相关测试，记录命令、退出码和必要输出。改变外部行为时，先按[真实入口验证](../workflow-verification/reference/behavior-proof.md)确定判据，交付前核对实际结果。定向测试不能替代 Verify。
 
+用户要求独立验收，或 `strict` 任务改变外部行为时，编排方按[独立验收](../workflow-verification/reference/behavior-proof.md#独立验收)另派 `independent-acceptor`，先冻结判据，步骤 6 对最终版本复跑。缺少独立环境或证据时不得宣称独立验收通过。
+
 - 默认不启用 Verify，Runtime 与硬性审计也不例外。不要求或初始化配置、不采 Verify 基线、不询问跳过、不因缺报告阻塞；交付注明「未运行 Verify」，不得声称 Verify PASS。
 - 用户明确要求时加载 `workflow-verification`。有配置则改动前采基线，冻结既有检查、`ignore_paths` 和基线，新增检查仅按受限追加规则处理，执行完整验证；无配置仅做内置检查，用户要求初始化时才运行 `/verify-config`。任务质量门与交付门追加 `--require-verify`，传入对应路径的真实报告，失败不得跳过。
 

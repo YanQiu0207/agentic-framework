@@ -272,6 +272,8 @@ class InstallTest(unittest.TestCase):
                     operation.relative_target.as_posix() for operation in operations
                 }
                 for client in installer.CLIENT_DIRS:
+                    self.assertIn(f"{client}/agents/independent-acceptor.md", targets)
+                    self.assertIn("independent-acceptor.md", installer.MANAGED_AGENT_FILES)
                     self.assertIn(
                         f"{client}/skills/bp-cli-tool-design",
                         targets,

@@ -170,3 +170,100 @@ class BenchmarkRunnerTest(unittest.TestCase):
         }
         with self.assertRaises(runner.BenchmarkError):
             runner.build_report(records, history)
+
+    def test_paired_cli_reports_matched_observations_only(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            history = root / "history.jsonl"
+            output = root / "paired.json"
+            for arm, seconds, tokens, cost in (
+                ("baseline", 60, 120, 0.75), ("framework", 45, 100, 0.50)
+            ):
+                task = root / arm / "task-1"
+                task.mkdir(parents=True)
+                delivered = outcome(session=arm)
+                delivered["first_acceptance"] = arm == "framework"
+                delivered["follow_up"]["regressions"] = []
+                if arm == "baseline":
+                    delivered["review"].update(profile="standard", rounds=3, p0_count=1, p1_count=4)
+                    delivered["follow_up"].update(
+                        status="reworked", regressions=[{
+                            "kind": "review-miss", "introduced_by": "a" * 40,
+                            "evidence": "issue-1", "replay_file": "steps.md",
+                        }],
+                    )
+                    (task / "steps.md").write_text("复现步骤", encoding="utf-8")
+                for name, data in (("case", case()), ("outcome", delivered)):
+                    (task / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
+                with history.open("a", encoding="utf-8") as stream:
+                    stream.write(json.dumps({
+                        "source": "codex", "session": arm, "cost_usd": cost,
+                        "wall_seconds": seconds, "idle_seconds": 5,
+                        "model_tokens": {"model": {
+                            "input": tokens, "output": 4, "cache_read": 0, "cache_write": 0,
+                        }},
+                    }) + "\n")
+            self.assertEqual(0, runner.main([
+                "paired", "--baseline-root", str(root / "baseline"),
+                "--framework-root", str(root / "framework"),
+                "--history", str(history), "--output", str(output),
+            ]))
+            report = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(["task-1"], list(report["pairs"]))
+        self.assertEqual(
+            [{"source": "codex", "session": "baseline"}],
+            report["pairs"]["task-1"]["baseline"]["session_refs"],
+        )
+        for name, delta in (
+            ("active_seconds", -15), ("tokens_total", -20), ("cost_usd", -0.25),
+            ("first_acceptance_rate", 1), ("acceptance_rate", 0), ("rework_rate", -1),
+            ("review_misses", -1), ("review_rounds", -1), ("review_p0", -1), ("review_p1", -3),
+        ):
+            self.assertEqual(delta, report["metrics"][name]["delta"], name)
+
+    def test_pairs_use_metric_specific_denominators_and_preserve_zero(self) -> None:
+        def records(arm: str, ids: str) -> list:
+            return [(case(i), outcome(i, arm + i), Path(arm) / i) for i in ids]
+
+        baseline = records("b", "123")
+        framework = records("f", "12")
+        baseline[0][1]["follow_up"]["status"] = "pending"
+        framework[0][1]["final_verdict"] = "manual"
+        framework[0][1]["review"].update(rounds=0, p1_count=0)
+        framework[1][1]["session_refs"].append({"source": "codex", "session": "extra"})
+        history = {
+            ("codex", "b1"): {"cost_usd": 0, "model_tokens": {"m": {"input": 1}}},
+            ("codex", "f1"): {"cost_usd": 0, "model_tokens": {"m": {"input": 0}}},
+            ("codex", "b2"): {"cost_usd": 99, "wall_seconds": 123},
+            ("codex", "f2"): {"cost_usd": 1},
+        }
+        report = runner.build_paired_report(baseline, framework, history)
+        self.assertEqual(["3"], report["unmatched"]["baseline"])
+        metrics = report["metrics"]
+        self.assertEqual(2, metrics["first_acceptance_rate"]["n"])
+        self.assertEqual(1, metrics["acceptance_rate"]["n"])
+        self.assertEqual(2, metrics["review_rounds"]["n"])
+        self.assertEqual(1, metrics["review_p1"]["n"])
+        self.assertEqual(1, metrics["rework_rate"]["n"])
+        self.assertEqual(0, metrics["rework_rate"]["delta"])
+        self.assertEqual(1, metrics["cost_usd"]["n"])
+        self.assertEqual(0, metrics["cost_usd"]["framework"])
+        self.assertEqual(-1, metrics["tokens_input"]["delta"])
+        for field in ("active_seconds", "tokens_total", "review_misses"):
+            self.assertEqual(0, metrics[field]["n"])
+            self.assertIsNone(metrics[field]["delta"])
+        self.assertIsNone(report["pairs"]["2"]["framework"]["metrics"]["cost_usd"])
+
+    def test_paired_rejects_ambiguous_pairs_and_invalid_measurements(self) -> None:
+        target = (case(), outcome(), Path("one"))
+        other = (case(), outcome(session="other"), Path("two"))
+        different = (dict(case(), acceptance_criteria=["不同判据"]), *other[1:])
+        unrelated = (case("two"), outcome("two", "other"), Path("two"))
+        for left, right in (([target], [target]), ([target, target], [other]),
+                            ([target], [different]), ([target], [unrelated])):
+            with self.assertRaises(runner.BenchmarkError):
+                runner.build_paired_report(left, right, {})
+        for row in ({"cost_usd": float("nan")}, {"cost_usd": -1}, {"cost_usd": True},
+                    {"model_tokens": {"m": {"input": -1}}}):
+            with self.assertRaises(runner.BenchmarkError):
+                runner.build_paired_report([target], [other], {("codex", "s1"): row})

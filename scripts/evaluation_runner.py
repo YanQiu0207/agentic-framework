@@ -418,6 +418,21 @@ def _atomic_write(path: Path, content: str) -> None:
         raise
 
 
+def _begin_scoring(args: argparse.Namespace) -> None:
+    """Invalidate a prior run before reading any input or invoking a model."""
+    summary = args.output_dir / "summary.json"
+    markdown = args.output_dir / "summary.md"
+    details = args.output_dir / "eval-results.jsonl"
+    reserved = {path.resolve() for path in (summary, markdown, details)}
+    for source in (args.metadata, args.observations, args.baseline):
+        if source is not None and source.resolve() in reserved:
+            raise EvaluationError("scoring inputs cannot be report outputs")
+    invalid = {"schema_version": 1, "verdict": "ERROR", "dimensions": {}}
+    _atomic_write(summary, json.dumps(invalid) + "\n")
+    _atomic_write(markdown, "# Agent 行为评测摘要\n\n- 总判定：ERROR（无有效结果）\n")
+    _atomic_write(details, "")
+
+
 def write_outputs(
     output_dir: Path,
     results: Sequence[dict[str, Any]],
@@ -429,10 +444,6 @@ def write_outputs(
         for result in results
     )
     _atomic_write(output_dir / "eval-results.jsonl", results_text)
-    _atomic_write(
-        output_dir / "summary.json",
-        json.dumps(summary, ensure_ascii=False, indent=4) + "\n",
-    )
     lines = [
         "# Agent 行为评测摘要",
         "",
@@ -447,6 +458,11 @@ def write_outputs(
             f"{result['errors']} | {result['total']} | {result['verdict']} |"
         )
     _atomic_write(output_dir / "summary.md", "\n".join(lines) + "\n")
+    # Publish the authoritative verdict only after both companion files.
+    _atomic_write(
+        output_dir / "summary.json",
+        json.dumps(summary, ensure_ascii=False, indent=4) + "\n",
+    )
 
 
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -473,6 +489,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run Tier 1 evaluation and return nonzero on any dimension regression."""
     args = _parse_args(argv)
     try:
+        if not args.export:
+            _begin_scoring(args)
         cases = compile_core_cases(args.repo_root)
         if args.export:
             bundle = behavior_eval.bundle(list(map(_request, cases)))

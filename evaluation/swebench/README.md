@@ -2,6 +2,8 @@
 
 本目录通过 [`scripts/swebench_runner.py`](../../scripts/swebench_runner.py) 对接官方 SWE-bench Verified 评测器，用于补充框架本地路由测试，而不是替代它。
 
+[Flask 与 SymPy 配对实验](paired-2026-12-13.md)使用真实题目和测试补丁在本地复跑，未调用官方评测器。下方命令用于另行生成官方评测计划或发起正式评测。
+
 ## 安全边界
 
 默认命令只生成机器可读执行计划：不导入 `swebench`、不访问网络、不启动 Docker 或其他容器。只有显式传入 `--allow-container-execution` 时，Runner 才会调用官方 `swebench.harness.run_evaluation`；该步骤可能下载数据集、构建镜像并运行容器。

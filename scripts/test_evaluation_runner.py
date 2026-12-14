@@ -111,6 +111,21 @@ class EvaluationRunnerTest(unittest.TestCase):
             self.assertEqual(0, passed.returncode, passed.stderr)
             self.assertEqual("PASS", json.loads(summary.read_text(encoding="utf-8"))["verdict"])
 
+            # Rejection before scoring must invalidate all prior output, not user files.
+            note = summary.with_name("note.txt")
+            note.write_text("保留", encoding="utf-8")
+            replies.write_text(json.dumps(responses[:-1]), encoding="utf-8")
+            rejected = run_cli(*args)
+            self.assertEqual(1, rejected.returncode)
+            self.assertIn("incomplete observations", rejected.stderr)
+            self.assertEqual("ERROR", json.loads(summary.read_text(encoding="utf-8"))["verdict"])
+            self.assertNotIn("PASS", summary.with_suffix(".md").read_text(encoding="utf-8"))
+            self.assertEqual(b"", summary.with_name("eval-results.jsonl").read_bytes())
+            self.assertEqual("保留", note.read_text(encoding="utf-8"))
+            replies.write_text(json.dumps(responses), encoding="utf-8")
+            self.assertEqual(0, run_cli(*args).returncode)
+            self.assertEqual("PASS", json.loads(summary.read_text(encoding="utf-8"))["verdict"])
+
             # A nonzero exit alone cannot distinguish a failed gate from a broken CLI.
             row = batch["cases"][0]
             missed = by_prompt[row["prompt"]]

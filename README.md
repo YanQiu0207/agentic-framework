@@ -4,7 +4,9 @@
 
 > 关于 Agentic Engineering 方法论的完整推导，参见 [《从第一性原理思考 Agentic Engineering》](./agentic_engineering.md)。本框架是该文章的实践落地。
 
-效果评估：[工作流盲测](evaluation/behavior.md) · [QuixBugs 修复实验](evaluation/quixbugs/README.md) · [真实任务与七天返工](evaluation/real-task-cases/README.md)。
+效果评估：[工作流盲测](evaluation/behavior.md) · [QuixBugs 修复实验](evaluation/quixbugs/README.md) · [SWE-bench 配对实验](evaluation/swebench/paired-2026-12-13.md) · [真实任务与七天返工](evaluation/real-task-cases/README.md)。
+
+验证工具：[独立验收与验证地图](skills/project-knowledge/reference/verification-map.md#冻结与复核) · [历史缺陷回放](evaluation/real-task-cases/README.md#把已确认的缺陷转为回归测试) · [属性、变异与有限状态验证](evaluation/properties/README.md)。
 
 ## 快速开始
 

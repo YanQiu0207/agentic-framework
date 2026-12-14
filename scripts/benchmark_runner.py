@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import stat
 import sys
@@ -283,6 +284,131 @@ def build_report(
     }
 
 
+def _session_measurements(session: dict[str, Any]) -> dict[str, int | float | None]:
+    """Keep unknown measurements distinct from observed zeros."""
+    def measure(name: str) -> float | None:
+        value = session.get(name)
+        if value is not None and (
+            type(value) not in (float, int) or value < 0 or not math.isfinite(value)
+        ):
+            raise BenchmarkError(f"{name} must be finite and non-negative")
+        return value
+
+    wall, idle = measure("wall_seconds"), measure("idle_seconds")
+    active = None
+    if wall is not None and idle is not None:
+        if idle > wall:
+            raise BenchmarkError("idle_seconds cannot exceed wall_seconds")
+        active = wall - idle
+    metrics = {"cost_usd": measure("cost_usd"), "active_seconds": active}
+    models = session.get("model_tokens")
+    if models is not None and (
+        not isinstance(models, dict) or not all(isinstance(row, dict) for row in models.values())
+    ):
+        raise BenchmarkError("invalid model_tokens")
+    for name in TOKEN_FIELDS:
+        amounts = [
+            _require_nonnegative_int(row, name)
+            for row in (models or {}).values() if row.get(name) is not None
+        ]
+        metrics[f"tokens_{name}"] = sum(amounts) if models and len(amounts) == len(models) else None
+    return metrics
+
+
+def _paired_arm(
+    case: dict[str, Any], outcome: dict[str, Any],
+    history: dict[tuple[str, str], dict[str, Any]],
+) -> dict[str, Any]:
+    refs = outcome["session_refs"]
+    sessions = [
+        _session_measurements(history.get((ref["source"], ref["session"]), {}))
+        for ref in refs
+    ]
+    metrics = {}
+    for metric in sessions[0]:
+        values = [session[metric] for session in sessions]
+        metrics[metric] = None if None in values else sum(values)
+    tokens = [metrics[f"tokens_{name}"] for name in TOKEN_FIELDS]
+    metrics["tokens_total"] = None if None in tokens else sum(tokens)
+    verdict = outcome["final_verdict"]
+    follow_up = outcome["follow_up"]
+    observed = follow_up["status"] != "pending"
+    review = outcome["review"]
+    metrics.update(
+        first_acceptance_rate=int(outcome["first_acceptance"]),
+        acceptance_rate=None if verdict == "manual" else int(verdict == "accepted"),
+        rework_rate=int(follow_up["status"] == "reworked") if observed else None,
+        review_rounds=review["rounds"],
+        review_p0=review["p0_count"] if review["rounds"] else None,
+        review_p1=review["p1_count"] if review["rounds"] else None,
+        review_misses=(
+            sum(event["kind"] == "review-miss" for event in follow_up["regressions"])
+            if observed and "regressions" in follow_up and review["rounds"]
+            else None
+        ),
+    )
+    return {
+        "route": case["route"], "session_refs": refs, "final_verdict": verdict,
+        "follow_up": follow_up["status"], "metrics": metrics,
+    }
+
+
+def build_paired_report(
+    baseline: list[tuple[dict[str, Any], dict[str, Any], Path]],
+    framework: list[tuple[dict[str, Any], dict[str, Any], Path]],
+    history: dict[tuple[str, str], dict[str, Any]],
+) -> dict[str, Any]:
+    """Compare two independent runs of each matched task, not pooled route totals."""
+    arms = {"baseline": {}, "framework": {}}
+    seen_sessions = set()
+    for arm, records in (("baseline", baseline), ("framework", framework)):
+        for case, outcome, path in records:
+            task_id = case["task_id"]
+            if task_id in arms[arm]:
+                raise BenchmarkError(f"duplicate {arm} task: {task_id}")
+            for ref in outcome["session_refs"]:
+                key = (ref["source"], ref["session"])
+                if key in seen_sessions:
+                    raise BenchmarkError(f"session reused in comparison: {key}")
+                seen_sessions.add(key)
+            arms[arm][task_id] = (case, outcome)
+    common = arms["baseline"].keys() & arms["framework"].keys()
+    if not common:
+        raise BenchmarkError("no matched tasks")
+    pairs = {}
+    for task_id in sorted(common):
+        left = arms["baseline"][task_id][0]
+        right = arms["framework"][task_id][0]
+        for field in ("title", "risk_level", "acceptance_criteria"):
+            if left[field] != right[field]:
+                raise BenchmarkError(f"mismatched {field} for {task_id}")
+        pairs[task_id] = {
+            name: _paired_arm(*records[task_id], history) for name, records in arms.items()
+        }
+
+    metrics = {}
+    for name in next(iter(pairs.values()))["baseline"]["metrics"]:
+        comparable = [
+            pair for pair in pairs.values()
+            if all(side["metrics"][name] is not None for side in pair.values())
+        ]
+        n = len(comparable)
+        means = {
+            arm: sum(pair[arm]["metrics"][name] for pair in comparable) / n if n else None
+            for arm in arms
+        }
+        metrics[name] = {
+            "n": n, **means, "delta": means["framework"] - means["baseline"] if n else None,
+        }
+    return {
+        "schema_version": 1,
+        "artifact_type": "paired-task-benchmark-report",
+        "unmatched": {arm: sorted(tasks.keys() - common) for arm, tasks in arms.items()},
+        "pairs": pairs,
+        "metrics": metrics,
+    }
+
+
 def write_report(path: Path, report: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -295,8 +421,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     validate.add_argument("--case-dir", required=True, type=Path)
     report = commands.add_parser("report", help="write a route comparison report")
     report.add_argument("--cases-root", required=True, type=Path)
-    report.add_argument("--history", required=True, type=Path)
-    report.add_argument("--output", required=True, type=Path)
+    paired = commands.add_parser("paired", help="compare baseline and framework by task ID")
+    paired.add_argument("--baseline-root", required=True, type=Path)
+    paired.add_argument("--framework-root", required=True, type=Path)
+    for command in (report, paired):
+        command.add_argument("--history", required=True, type=Path)
+        command.add_argument("--output", required=True, type=Path)
     return parser.parse_args(argv)
 
 
@@ -312,7 +442,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             print("PASS")
             return 0
-        report = build_report(load_records(args.cases_root), load_history(args.history))
+        history = load_history(args.history)
+        if args.command == "paired":
+            report = build_paired_report(
+                load_records(args.baseline_root), load_records(args.framework_root), history
+            )
+        else:
+            report = build_report(load_records(args.cases_root), history)
         write_report(args.output, report)
         print(f"report written: {args.output}")
         return 0
