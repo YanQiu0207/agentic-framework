@@ -52,6 +52,8 @@ description: 代码修改的统一入口；新增功能、修复、优化或重�
 
 改动前检查工作区。Git 记录基准提交 `base_sha`，Native 审查和交付门沿用该值。标准 Native 有无关改动时可选 [Scoped Delivery](reference/delivery-guide.md#scoped-delivery显式例外)，须先读该节，再冻结范围并采残留快照；Runtime 必须使用干净工作区。SVN 先读 [SVN 原生交付](reference/delivery-guide.md#svn-原生交付串行工作流)，无授权不提交。
 
+确定固定基准后、进入实现路径前，按[本地目录配置指南](../workflow-verification/reference/config-guide.md#本地目录排除local_exclude_dirs)完成内容覆盖预检。
+
 ## 轻量任务执行
 
 当前宿主直接执行 Native Delivery，免 spec 与 tasks，Fast-Path 仅作兼容别名。先读 [轻量交付](reference/delivery-guide.md#轻量交付fast-path-兼容)，执行步骤 4 后实现，超出范围立即转标准流程。再按步骤 6 验证并走兼容交付门，只接受 `review_profile: lightweight`、`scope: integration`。

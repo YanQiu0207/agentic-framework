@@ -59,6 +59,15 @@ class ProfileContractTest(unittest.TestCase):
         ):
             self.assertIn(required, text)
 
+    def test_subject_preflight_runs_before_implementation_routes(self) -> None:
+        text = (ROOT / "skills/workflow-code-generation/SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        preflight = text.index("config-guide.md#本地目录排除local_exclude_dirs")
+        self.assertLess(text.index("改动前检查工作区"), preflight)
+        self.assertLess(preflight, text.index("## 轻量任务执行"))
+        self.assertLess(preflight, text.index("## 标准流程"))
+
     def test_change_templates_include_knowledge_bookkeeping(self) -> None:
         """Proposal 和 Tasks 模板不能省略知识生命周期字段。"""
         templates = (
