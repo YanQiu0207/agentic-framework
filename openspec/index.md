@@ -15,6 +15,8 @@ Agentic Engineering Framework 以一个 Shared Core 支撑两个独立生命周�
 
 ## 近期变更
 
+- [2063：系统级架构探索与关键假设验证](changes/2063-architecture-exploration/proposal.md)（系统定形与模块深化分层，按需比较候选并验证决定性假设；保留既有批准、评审及手动原型边界）
+
 - [2062：Overlay 阶段 tag 与本地产物覆盖预检](changes/archive/2062-2026-12-27-overlay-skill-tags/proposal.md)（按 tag 筛选规范、旧清单迁移与卸载兼容；精确维护本项目 `.artifacts` 排除、限制诊断和实现前预检）
 
 - [2060：SVN 本地验证与本地目录排除](changes/archive/2060-2026-10-31-svn-local-verification/proposal.md)（本地工作副本取证、未版本化工具目录剪枝、配置冻结及未绑定规格拒绝放行；实现和知识已同步）
@@ -31,7 +33,7 @@ Agentic Engineering Framework 以一个 Shared Core 支撑两个独立生命周�
 
 ## 任务路由
 
-- 深模块、测试接点与只读存量架构改善：[`architecture-improvement`](specs/backend/engineering/tech/architecture-improvement.md)
+- 系统架构探索、深模块、测试接点与只读存量架构改善：[`architecture-improvement`](specs/backend/engineering/tech/architecture-improvement.md)
 
 - 双 Profile、Shared Core 和整体架构：[`framework-unification.md`](specs/backend/engineering/tech/framework-unification.md)
 - Tooling DAG、状态与恢复：[`workflow-control`](specs/backend/framework/workflow-control/overview.md)

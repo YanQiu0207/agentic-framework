@@ -91,6 +91,10 @@ pstack 把 token 和流程押在「运行出来的证据」上：少写代码，
 
 将 `create-verification-skill` 的启动、目标核对、操作、取证和收尾接入[真实入口验证](../../../../../skills/workflow-verification/reference/behavior-proof.md)。日常验证复用项目测试，不默认启用正式 Verify，也不另外生成一套项目技能。以 [CLI 评分器复跑](../../../../../evaluation/behavior.md)为例，`scripts/test_evaluation_runner.py` 从命令行驱动并读回结果，能识别失败后残留的旧成功报告。这里只验证这条具体路径，不推断其他技能的效果。
 
+## 补充吸收（2026-12-27）
+
+Change 2063 对照 `arena`、`architect`、`interrogate`、`swarm` 与原型、多阶段计划剧本的原始文本，把候选比较机制接入[系统架构探索](../../../../../skills/bp-architecture-design/reference/architecture-exploration.md) §2～§3：比较标准不交给候选、候选附放弃理由、子 Agent 产出候选时另派只读评判者、基础方案选择与打平规则、同一类操作只保留一种做法。`architect` 的「变通反复出现就重新设计」接入 `skills/workflow-code-generation/SKILL.md` 步骤 1。逐条对照与不吸收理由见 [2063 调研](../../../../changes/2063-architecture-exploration/research.md) §2.1；跨厂商评判仍属下方待评估候选。
+
 ## 待评估候选
 - 交接文档或交付报告对照会话转录核对（参考 `show-me-your-work` 的审计步骤）。
 - `evaluation/` 对候选方盲测：候选看不到评测字眼，不让候选自报用了哪些技能。

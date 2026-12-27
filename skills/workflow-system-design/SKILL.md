@@ -15,6 +15,12 @@ description: 系统设计。proposal.md 需求完整、需要建立或完善 des
 - 设计前加载 [project-knowledge](../project-knowledge/SKILL.md)，按 §3.1～§3.2 定向读取知识，按 §3.5 输出回执并在设计中说明采用依据。涉及领域语义时按 §3.4 读共享模型；需要改变模型时加载 `bp-domain-modeling`，按知识合同记录。
 - 确定方案前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现)，使用 `--tag design` 查询并核对目标模块的适用约束。
 
+## 系统定形
+
+新建、整体重设计系统，或跨模块职责、状态归属、协作与部署方式存在高代价且方向不明的决定时，加载 `bp-architecture-design`，完整读取 [系统架构探索](../bp-architecture-design/reference/architecture-exploration.md)，在确定方案前完成适用的场景推导、候选比较与决定性假设验证。普通小改或方向已明时不强制候选、并行或实验。
+
+按参考收敛推荐方案和证据，无法验证的决定性假设明确交用户取舍；未完成既有必需评审或批准时，不标记 `Approved`、不交接生产实现。模块级设计仍按底线第 10 条处理，不重复探索已确定的同一决定。
+
 ## 交付物
 
 按 [设计模板](reference/design_template.md) 写 `design.md`，文件不存在时复制模板创建。旧 `spec.md` 只允许迁移读取。保留局部编号 4～9，可与 proposal.md 的编号重叠；跨文件引用必须带文件名，如「design.md §4.1」。
