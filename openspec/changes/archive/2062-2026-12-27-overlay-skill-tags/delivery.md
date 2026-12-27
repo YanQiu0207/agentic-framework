@@ -5,7 +5,7 @@
 - **Feature**: 2062-overlay-skill-tags
 - **Task**: Task 1 / Overlay tag 查询与加载闭环
 - **Review Profile**: standard
-- **Review Retries**: 1
+- **Review Retries**: 2
 - **Verify Retries**: 0
 - **Manual Intervention**: 配置维护范围由用户追加确认
 
@@ -14,7 +14,7 @@
 - **Feature**: 2062-overlay-skill-tags
 - **Task**: Task 2 / 本地产物配置维护、覆盖预检与诊断
 - **Review Profile**: standard
-- **Review Retries**: 1
+- **Review Retries**: 2
 - **Verify Retries**: 0
 - **Manual Intervention**: 无
 
@@ -28,7 +28,7 @@
 | 本 Change 的 `design.md` | 新增 | 已批准接口、兼容及实现范围 |
 | 本 Change 的 `research.md` | 新增 | 改动前代码依据与知识读取 |
 | 本 Change 的 `tasks.md` | 新增 | 依赖链与真实执行状态，由主编排方维护 |
-| 本 Change 的 `specs/backend/framework/install-agentic-framework/overlay-tags.md` | 新增 | tag 合同 Delta |
+| 本 Change 的 `specs/backend/framework/install-agentic-framework/overview.md` | 新增 | 镜像长期概览目标的 tag 合同 Delta |
 | `scripts/install_agentic_framework.py` | 修改 | tags 输入校验、旧状态兼容及只读筛选 |
 | `scripts/test_install_agentic_framework.py` | 修改 | 确定性行为与真实 CLI 回归 |
 | `scripts/test_profile_contracts.py` | 修改 | 7 个阶段入口与加载边界合同 |

@@ -55,7 +55,7 @@ Task 1：Overlay tag 查询与 Workflow 加载闭环 → Task 2：用户追加�
 - 文件：变更影响概览中列出的全部实现、测试、规范与使用文档。
 - depends_on: []
 - review_profile: standard
-- 文档映射：proposal.md §1～§4；design.md §4～§9；specs/backend/framework/install-agentic-framework/overlay-tags.md 全文。
+- 文档映射：proposal.md §1～§4；design.md §4～§9；specs/backend/framework/install-agentic-framework/overview.md 全文。
 - 说明：只实现已批准的 tag 筛选与兼容行为；维护安装、刷新、查询及旧卸载链，不改项目外源清单，不修改其他任务或流程状态。
 - context_files:
     - `scripts/install_agentic_framework.py` — 源读取、状态、查询及 main 调用链。
@@ -118,3 +118,20 @@ Task 1：Overlay tag 查询与 Workflow 加载闭环 → Task 2：用户追加�
 | design.md §4～§9 | Task 1 | 接口、兼容、风险、验证与发布 |
 | Delta 全文 | Task 1 | 同步长期模块文档 |
 | proposal.md §3.3 第 7 项、design.md §4.4 与 §7 追加范围 | Task 2 | 经用户授权修复本地配置和预检，而非绕过门禁 |
+
+## 知识同步
+
+| Delta | 长期目标 | 动作 | 状态 | 索引更新 |
+| --- | --- | --- | --- | --- |
+| `specs/backend/framework/install-agentic-framework/overview.md` | `openspec/specs/backend/framework/install-agentic-framework/overview.md` | MODIFIED | Completed | 保留模块入口，`openspec/index.md` 增加 2062 归档导航 |
+| Task 1 查询接口 | `openspec/specs/backend/framework/install-agentic-framework/interfaces.md` | MODIFIED | Completed | 现有安装模块入口不变 |
+| Task 1 验证地图 | `openspec/specs/backend/framework/install-agentic-framework/verification.md` | MODIFIED | Completed | 现有安装模块入口不变 |
+| Task 2 已验证故障 | `openspec/issues/local-artifact-subject-coverage.md` | ADDED | Completed | 已更新 `openspec/issues/index.md` |
+
+## 知识冲突
+
+- 结论：无冲突。长期文档的原实现描述已按本次代码与回归证据更新；人工约束未修改。目录排除只在用户授权的配置维护步骤追加 `.artifacts`，不改变全部检查或输入保护，也不覆盖公共知识。
+
+## 实际 Diff 核对
+
+- 核对状态：PASS。已用 `git diff 1141da1 --name-status` 对照 Change、实现与长期文档；六模块 304 项回归及后续 22 项 Profile 合同分别通过。源代码、测试和配置在首审后未再变化；交付知识元数据补齐不作为新行为或新测试通过的替代证据。

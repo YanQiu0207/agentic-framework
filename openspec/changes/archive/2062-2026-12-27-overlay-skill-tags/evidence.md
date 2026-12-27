@@ -1,5 +1,11 @@
 # 2062 Overlay tag 实现证据
 
+## 交付知识元数据补齐
+
+首次交付门的 9 项检查中，知识检查报 2 个元数据错误：Delta 未登记同步记录、缺少知识冲突结论；Review、内容主体、任务终态和干净工作区检查均已通过。没有更改门禁代码或将知识影响改成 `none`。
+
+现将原 Delta 文件从自定义 `overlay-tags.md` 更名为与既有长期目标镜像的 `overview.md`，更新引用，并在 `tasks.md` 补齐实际长期同步表、无冲突结论和真实 Diff 核对记录。长期概览、接口、地图和 Issue 在此之前已完成更新；本次只补正确的交付记录，不新增重复长期文件。随后针对这些文档差异发第 2 轮定向复审并重算内容主体，保留前两轮原始报告。
+
 ## 独立审核与归档复核
 
 独立只读 `comprehensive-reviewer` 首审返回 `PASS`，P0／P1 均为 0，保留 2 项非阻塞 P2：Python 查询接口传入裸字符串会按字符匹配（当前 CLI 与 7 个 Workflow 传列表，不受影响）；6 处新增 Python 行超过 80 字符。本次不扩展修复，交用户决定。首审原文及 JSON 原样保存在集成 Worktree 的 `.agentic-framework/review/2062/initial-response.txt`、`review-initial.json`。

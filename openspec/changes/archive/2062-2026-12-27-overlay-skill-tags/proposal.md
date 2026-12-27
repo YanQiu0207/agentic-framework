@@ -53,7 +53,7 @@ Overlay 当前按文件后缀发现候选，再由 Agent 阅读名称与描述�
 
 ## 4. 知识影响
 
-更新 `README.md`、`openspec/specs/backend/framework/install-agentic-framework/overview.md`、`interfaces.md`、`verification.md`；Delta 位于本 Change 的 `specs/backend/framework/install-agentic-framework/overlay-tags.md`。规范发现只补充规则，不改变已有批准、权限、审查与失败停止要求。
+更新 `README.md`、`openspec/specs/backend/framework/install-agentic-framework/overview.md`、`interfaces.md`、`verification.md`；Delta 位于本 Change 的 `specs/backend/framework/install-agentic-framework/overview.md`，与实际长期目标镜像对应。规范发现只补充规则，不改变已有批准、权限、审查与失败停止要求。
 
 主目录排除修复是老板在集成验证期间明确追加的配置维护任务；同步现有配置指南和审核／交付入口，修复并验证后记录项目 Issue。不得修改全局默认排除或重采旧基线。
 
