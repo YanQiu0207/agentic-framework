@@ -45,7 +45,7 @@ description: 快速设计。需求较清楚、风险低的内部工具或小型�
 
 复用已确认的快速设计 Change。新建时按批准目标生成唯一的小写 kebab-case 名称，含义不清先确认。运行 `python3 <agent-config-dir>/scripts/suggest_ticket_number.py openspec/changes/archive`，展示推荐值并等待用户确认纯数字工单号。
 
-按 [Quick Draft 模板](reference/quick-proposal-template.md) 将已确认内容写入 `openspec/changes/<ticket>-<change-name>/proposal.md`，告知路径。旧 `docs/design-docs/` 仅迁移时读取。保留 `Quick Draft` 状态，写明「问题」「目标」「整体方案」「验收标准」及知识影响，省略空的可选章节。
+按 [Quick Draft 模板](reference/quick-proposal-template.md) 将已确认内容写入 `openspec/changes/<ticket>-<change-name>/proposal.md`，告知路径。旧 `docs/design-docs/` 仅迁移时读取。保留 `Quick Draft` 状态，写明「问题」「目标」「整体方案」「验收标准」及知识影响，省略空的可选章节。按 [审核视图与篇幅](../workflow-system-design/SKILL.md#审核视图与篇幅) 写，全文目标约 1 页：先图后表；成批的调研证据不写进 Draft，关键现状结论可附单个 `file:line`。
 
 涉及重要取舍时，写入前加载 `bp-domain-modeling`，按「讨论中的沉淀检查」把决定、理由、备选和后果写入「关键权衡」，不另建 `design.md`。长期知识按 `project-knowledge` 授权与晋升。
 
