@@ -293,6 +293,12 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         help="Validate installed Overlays without changing target or Registry.",
     )
     parser.add_argument(
+        "--tag",
+        action="append",
+        default=[],
+        help="Select Overlay skills matching any tag; requires --validate-extensions.",
+    )
+    parser.add_argument(
         "--extension",
         type=Path,
         action="append",
@@ -393,6 +399,7 @@ def build_operations(
 
 _EXTENSION_NAME = re.compile(r"[a-z][a-z0-9-]*")
 _FILE_SUFFIX = re.compile(r"\.[a-z0-9][a-z0-9+._-]*")
+_TAG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 
 
 def _is_within(path: Path, root: Path) -> bool:
@@ -430,6 +437,24 @@ def _extension_path(source: Path, relative: str, field: str) -> Path:
     if not _is_within(resolved, source):
         raise ValueError(f"Overlay {field} escapes its source directory")
     return resolved
+
+
+def _skill_tags(tags: object, skill_name: str) -> list[str]:
+    """Validate stage tags without inferring missing legacy selections."""
+    if (
+        not isinstance(tags, list)
+        or not tags
+        or any(
+            not isinstance(tag, str) or not _TAG.fullmatch(tag) for tag in tags
+        )
+    ):
+        raise ValueError(
+            f"Overlay skill {skill_name} tags must be a non-empty kebab-case list; "
+            f"add tags to {EXTENSION_MANIFEST_NAME} and reinstall or --refresh-all"
+        )
+    if len(tags) != len(set(tags)):
+        raise ValueError(f"Overlay skill {skill_name} has duplicate tags")
+    return sorted(tags)
 
 
 def _load_extension(source: Path) -> Extension:
@@ -475,9 +500,15 @@ def _load_extension(source: Path) -> Extension:
             raise ValueError("Overlay skill files must be a non-empty suffix list")
         if len(files) != len(set(files)):
             raise ValueError(f"Overlay skill has duplicate file suffixes: {skill_name}")
+        tags = _skill_tags(skill.get("tags"), skill_name)
         seen_names.add(skill_name)
         normalized_skills.append(
-            {"name": skill_name, "path": relative_path, "files": sorted(files)}
+            {
+                "name": skill_name,
+                "path": relative_path,
+                "files": sorted(files),
+                "tags": tags,
+            }
         )
     return Extension(
         name=name,
@@ -779,6 +810,9 @@ def _validate_extension_state(target: Path, state_path: Path) -> dict:
             or len(files) != len(set(files))
         ):
             raise ValueError(f"Invalid Overlay state: {state_path}")
+        # Missing legacy tags remain readable for safe uninstall and migration.
+        if "tags" in skill:
+            _skill_tags(skill["tags"], skill_name)
         path = PurePosixPath(relative_path)
         if (
             not relative_path
@@ -861,31 +895,47 @@ def _verify_extension_links(
             raise FileExistsError(f"Managed Overlay link was changed or replaced: {path}")
 
 
-def validate_extensions(target: Path) -> dict:
+def validate_extensions(
+    target: Path, tags: Sequence[str] | None = None
+) -> dict:
     """Validate installed Overlay state and return safe workflow-facing rules."""
+    if tags is not None and any(
+        not isinstance(tag, str) or not _TAG.fullmatch(tag) for tag in tags
+    ):
+        raise ValueError("--tag must be a lowercase kebab-case name")
+    selected_tags = set(tags or ())
     target = target.absolute()
     manifest = _load_manifest(target)
-    if manifest is None or manifest["schema_version"] != MANIFEST_SCHEMA_VERSION:
-        raise ValueError("Overlay validation requires a v3 installation manifest")
+    if (
+        manifest is None
+        or manifest["schema_version"] != MANIFEST_SCHEMA_VERSION
+    ):
+        raise ValueError(
+            "Overlay validation requires a v3 installation manifest"
+        )
     trusted_source = Path(__file__).resolve().parents[1]
     if _normalized_link_path(manifest["source"]) != _normalized_link_path(
         trusted_source
     ):
         raise ValueError("Manifest source does not match this installer")
     states = _load_extension_states(target, manifest)
+    for state in states.values():
+        _verify_extension_links(target, state, require_existing=True)
+        for skill in state["skills"]:
+            _skill_tags(skill.get("tags"), skill["name"])
     extensions = []
     for name in sorted(states):
-        state = states[name]
-        _verify_extension_links(target, state, require_existing=True)
-        extensions.append(
+        skills = [
             {
-                "name": name,
-                "skills": [
-                    {"name": skill["name"], "files": skill["files"]}
-                    for skill in state["skills"]
-                ],
+                "name": skill["name"],
+                "files": skill["files"],
+                "tags": skill["tags"],
             }
-        )
+            for skill in states[name]["skills"]
+            if not selected_tags or selected_tags.intersection(skill["tags"])
+        ]
+        if skills or not selected_tags:
+            extensions.append({"name": name, "skills": skills})
     return {"schema_version": 1, "extensions": extensions}
 
 
@@ -1494,6 +1544,8 @@ def refresh_all(
 
 def main(argv: Sequence[str]) -> int:
     args = parse_args(argv)
+    if args.tag and not args.validate_extensions:
+        raise ValueError("--tag requires --validate-extensions")
     if args.show_packs:
         if (
             args.target_dir
@@ -1530,7 +1582,9 @@ def main(argv: Sequence[str]) -> int:
             raise ValueError(
                 "--validate-extensions cannot be combined with installation options"
             )
-        json.dump(validate_extensions(args.validate_extensions), sys.stdout)
+        json.dump(
+            validate_extensions(args.validate_extensions, args.tag), sys.stdout
+        )
         sys.stdout.write("\n")
         return 0
     if args.refresh_all:

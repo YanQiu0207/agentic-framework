@@ -50,7 +50,7 @@ Quick Draft 读 `proposal.md`，标准 Change 读 `design.md` §7「验证方式
 
 ### 4.1 编码前
 
-加载 `bp-coding-best-practices` 和适用项目规范：`.cc/.cpp/.h` 用 `std-cpp`，`.go` 用 `std-go`，`.py` 用 `std-python`。编码或测试前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现) 从受信框架根校验，只加载匹配且校验通过的扩展，无法定位时报告失败。
+加载 `bp-coding-best-practices` 和适用项目规范：`.cc/.cpp/.h` 用 `std-cpp`，`.go` 用 `std-go`，`.py` 用 `std-python`。编码或测试前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现)，使用 `--tag testing` 从受信框架根查询，只加载匹配且校验通过的扩展，无法定位时报告失败。
 
 ### 4.2 每次验证一个行为
 

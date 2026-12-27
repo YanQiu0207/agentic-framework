@@ -13,7 +13,7 @@ description: 需求澄清。问题、范围或验收标准不清，或标准流�
 
 调研前加载 [project-knowledge](../project-knowledge/SKILL.md)。按 §3.1～§3.2 从 `openspec/index.md` 定向读取项目知识；涉及领域语义时先按 §3.4 读取共享模型，已有调研确认不能代替本会话的模型读取。按 §3.5 输出回执，在结果中说明采用依据。
 
-调研明确目标模块后、提出技术约束相关问题前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现) 核对目标模块的适用约束。
+调研明确目标模块后、提出技术约束相关问题前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现)，使用 `--tag requirements` 查询并核对目标模块的适用约束。
 
 加载 `bp-decision-interview`，只问无法查证且影响需求的取舍。每轮说明阶段与目标，独立问题可分组编号，依赖未决答案的问题后置。复用已确认内容；遇到矛盾、遗漏或只有解法的请求（如「加缓存」），追问谁在什么场景遇到什么问题、怎样才算解决。等用户确认后再写，确认需求不代表批准设计或实现。
 

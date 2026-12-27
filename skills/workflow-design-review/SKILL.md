@@ -31,7 +31,7 @@ description: 设计评审。design.md 写完、交用户批准前，派不继承
 - **目标文档**：`design.md` 的路径。
 - **上下文清单**：同目录的 `proposal.md`；同目录存在 `tasks.md` 时一并加入；目标文档链接到的、位于仓库内的文件。仓库外链接和 URL 不加入，并在汇总报告中列出。用户另给的文件追加进来。
 
-派发前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现) 核对目标模块的适用约束。第 2 阶段仅测试文档能否独立读懂，不传规则或额外上下文。其他阶段按评审范围传递适用条款、优先级和来源绝对路径。
+派发前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现)，使用 `--tag design-review` 查询并核对目标模块的适用约束。第 2 阶段仅测试文档能否独立读懂，不传规则或额外上下文。其他阶段按评审范围传递适用条款、优先级和来源绝对路径。
 
 ## 范围切分
 

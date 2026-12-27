@@ -79,12 +79,12 @@ description: 代码修改的统一入口；新增功能、修复、优化或重�
 
 ### 步骤 4：实现者加载规范
 
-编码前读取适用的 `AGENTS.md`／`CLAUDE.md` 和 `bp-coding-best-practices`。编码或测试前按 [Overlay 规范发现](reference/execution-setup.md#overlay-规范发现) 从受信框架根校验扩展，只加载匹配且通过的规范。
+编码前读取适用的 `AGENTS.md`／`CLAUDE.md` 和 `bp-coding-best-practices`。编码或测试前按 [Overlay 规范发现](reference/execution-setup.md#overlay-规范发现)，使用 `--tag implementation` 从受信框架根查询扩展，只加载匹配且通过的规范。
 
 | 场景 | 加载 |
 | --- | --- |
 | `.cc/.cpp/.h`、`.go`、`.py` | 分别用 `std-cpp`、`std-go`、`std-python` |
-| `.java` | 按 Overlay 规范发现加载项目 Java 规范；项目提供 `std-company-java` 和 `std-company-java-supplement` 时两者一并加载，不只加载通用编码技能 |
+| `.java` | 按 Overlay 规范发现加载项目 Java 规范；`std-company-java` 和 `std-company-java-supplement` 均在当前 tag 候选中且后缀匹配时两者一并加载，不绕过筛选补读 |
 | 热路径、性能指标或目标 | `bp-performance-optimization` |
 | CLI、部署／运维脚本、自动化命令 | `bp-cli-tool-design` |
 | 前端 `.tsx`／`.ts` | `std-react`，基础组件默认用 shadcn/ui |

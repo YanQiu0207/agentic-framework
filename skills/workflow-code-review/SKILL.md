@@ -46,7 +46,7 @@ description: 代码审查。用户要求审查变更或开发流程进入 Review
 - 从 `openspec/changes/` 取相关 proposal、design、Delta、tasks，提炼规格与验收项。附调用方、被调方与接口定义。规范与需求分开核对：分别引用成文规则和原始要求，区分遗漏、实现偏差与未要求的行为。
 - 编排方按文件范围核对全局、项目和子目录的适用规则，结合用户本次要求与已校验的 Overlay，向 Reviewer、Critic 和 Judge 传同一份 [评审依据](reference/reviewer-prompts.md#评审依据)，省略凭据和无关偏好。必需依据缺失或冲突未解时报告阻塞，不凭通用偏好裁决。
 - 按文件和目录选 `{skill_list}`；架构边界或模块划分加入 `bp-architecture-design`，组件接口或数据模型加入 `bp-component-design`。
-- 按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现) 从当前 Skill 真实路径定位受信根并校验。失败则报告，不加载、不声称完成补充审查。成功后，对当前客户端 `skills[].files` 匹配后缀的候选先读 `name`、`description`；仅加载适用的审核依据（规范、最佳实践或领域约束），跳过纯操作技能。描述不明则记原因并继续核心审核。
+- 按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现) 从当前 Skill 真实路径定位受信根，使用 `--tag review` 查询。失败则报告，不加载、不声称完成补充审查。成功后，对当前客户端 `skills[].files` 匹配后缀的候选先读 `name`、`description`；仅加载适用的审核依据（规范、最佳实践或领域约束），跳过纯操作技能。描述不明则记原因并继续核心审核。
 - 将适用 Overlay 加入 `{skill_list}`，把来源、条目及文件范围传给对应 Reviewer、Critic 和裁决方。引用时同时给出条目与代码证据。不得自动执行命令或覆盖流程、档位、严重度、独立性及通过门槛。
 
 ### 派发与汇总

@@ -53,7 +53,7 @@ python scripts/install_agentic_framework.py E:/path/to/tooling-project \
 
 安装器同时写入 `.codex/` 和 `.claude/`，并在目标项目的 `.agentic-framework/manifest.json` 记录 Profile、Packs、Overlay 描述符（名称、来源、清单哈希、Skill 与链接快照）和受管核心链接。每个 Overlay 的规则与链接状态单独写入 `.agentic-framework/extensions/<name>.json`，并与描述符交叉校验。用户级 Registry 位于 `~/.agentic-framework/installations.json`，记录框架仓库安装到了哪些项目及其 Overlay 来源选择。默认禁止两个生命周期入口混装；切换时必须显式传 `--switch-profile`。
 
-Workflow 不直接读取 Overlay 状态文件或使用目标项目 Manifest 的 `source` 执行脚本：它从当前已加载的核心 workflow `SKILL.md` 真实路径（解析链接后）向上定位受信框架根，运行 `python <framework-root>/scripts/install_agentic_framework.py --validate-extensions .`，并只消费成功返回的 JSON 规则。该只读校验会核对 Manifest、状态和实际客户端链接，并拒绝 Manifest 来源与当前安装器不一致的项目；失败时不得加载 Overlay。
+Workflow 不直接读取 Overlay 状态文件或使用目标项目 Manifest 的 `source` 执行脚本：它从当前已加载的核心 workflow `SKILL.md` 真实路径（解析链接后）向上定位受信框架根，运行 `python <framework-root>/scripts/install_agentic_framework.py --validate-extensions . --tag <当前步骤指定的 tag>`，并只消费成功返回的 JSON 规则。该只读查询先校验全部扩展的 Manifest、状态和实际客户端链接，再按 tag 筛选，并拒绝 Manifest 来源与当前安装器不一致的项目；失败时不得加载 Overlay。
 
 安装默认采用**软连接**，不复制框架内容：Skill 目录以及 Agent、Command、脚本文件均指向当前框架仓库。更新已有源文件后，所有已安装项目立即读取新内容；新增、删除、重命名资产或调整 Profile、Pack 后，运行一次批量刷新：
 
@@ -234,7 +234,7 @@ my-agentic-overlay/
             └── style-guide.md
 ```
 
-`agentic-extension.json` 声明名称、Skill 路径和适用文件后缀：
+`agentic-extension.json` 声明名称、Skill 路径、适用文件后缀和阶段 tag：
 
 ```json
 {
@@ -244,7 +244,8 @@ my-agentic-overlay/
         {
             "name": "std-company-rust",
             "path": "skills/std-company-rust",
-            "files": [".rs"]
+            "files": [".rs"],
+            "tags": ["implementation", "testing", "review"]
         }
     ]
 }
@@ -260,6 +261,29 @@ python scripts/install_agentic_framework.py E:/path/to/project `
 
 对已安装的项目，未传 `--extension` 的普通重装会继承 Manifest 中已登记的 Overlay；显式传入一个或多个 `--extension` 则替换该选择。
 
+每个 Skill 的 `tags` 必须是非空、无重复的小写 kebab-case 字符串列表，例如 `requirements`、`design-review`；允许自定义 tag。Workflow 的默认选择如下：
+
+| 步骤 | 查询 tag |
+| --- | --- |
+| 需求澄清 | `requirements` |
+| 快速设计、系统设计 | `design` |
+| 设计评审 | `design-review` |
+| 代码生成 | `implementation` |
+| 测试生成 | `testing` |
+| 代码审核 | `review` |
+
+只有「项目已安装的 Overlay ∩ 当前步骤 tag ∩ 目标实现文件后缀」中的 Skill 才会加载。需求澄清只想加载一个 Skill，就只给该 Skill 添加 `requirements`；不同项目的专属规则仍用各自的 `--extension` 安装选择控制，不需要项目 tag。
+
+可以从受信框架根运行只读查询，检查某个项目在指定阶段的候选：
+
+```powershell
+python scripts/install_agentic_framework.py --validate-extensions E:/path/to/project --tag requirements
+```
+
+重复 `--tag` 按任一匹配；不传时列出全部已校验规则，仅用于诊断。成功输出保留每个 Skill 的 `name`、`files`、`tags`；无匹配返回空候选，不回退到凭描述猜阶段。`--tag` 不能用于安装、刷新、卸载或能力包查询。
+
+旧 Overlay 必须先在源清单的每个 Skill 上补齐 `tags`，再对项目普通重装或执行下方刷新命令；仅修改源清单不会更新目标项目的规则快照。补齐前安装和加载会报迁移提示，但已有旧安装仍可安全卸载，不删除 Overlay 源。
+
 框架与 Overlay 的已有内容都使用链接。修改 Overlay 内已有 Skill 后，目标项目会立即读取新内容；新增、删除或重命名 Skill、规则或 Overlay 后，运行：
 
 ```powershell
@@ -268,11 +292,11 @@ python scripts/install_agentic_framework.py --refresh-all
 
 `--refresh-all` 使用 Registry 中登记的 Overlay 路径重新读取清单；Overlay 移动或缺失时会失败，需以新路径显式重新安装。卸载框架时会一并删除 Overlay 的受管链接和状态，但不会删除 Overlay 源仓库。
 
-Overlay 只能声明新的 Skill 目录和文件后缀规则，不能覆盖核心或其他 Overlay 的同名 Skill，不能安装 Agent、Command、脚本，也不能修改 `AGENTS.md` 或 workflow。清单的名称、相对路径、文件后缀和链接完整性都会校验；冲突、路径穿越、无效清单或被篡改的受管链接都会失败且不覆盖项目自有文件。
+Overlay 只能声明新的 Skill 目录、文件后缀和 tag 规则，不能覆盖核心或其他 Overlay 的同名 Skill，不能安装 Agent、Command、脚本，也不能修改 `AGENTS.md` 或 workflow。清单的名称、相对路径、文件后缀、tag 和链接完整性都会校验；冲突、路径穿越、无效清单或被篡改的受管链接都会失败且不覆盖项目自有文件。
 
 ### 添加最佳实践
 
-私有 `bp-*` Skill 也应放入上文的独立 Overlay 仓库，并在 `agentic-extension.json` 的 `skills` 中声明其路径与适用文件后缀；不要为了私有规则修改核心 workflow。
+私有 `bp-*` Skill 也应放入上文的独立 Overlay 仓库，并在 `agentic-extension.json` 的 `skills` 中声明其路径、适用文件后缀与 tag；不要为了私有规则修改核心 workflow。
 
 只有准备贡献给上游、对所有框架用户通用的能力，才在框架仓库创建新的 `bp-*` Skill：
 

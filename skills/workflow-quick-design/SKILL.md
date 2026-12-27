@@ -13,7 +13,7 @@ description: 快速设计。需求较清楚、风险低的内部工具或小型�
 
 所有路径先加载 [project-knowledge](../project-knowledge/SKILL.md)，按 §3.1～§3.2 从 `openspec/index.md` 定向读取知识，按 §3.5 输出回执并在设计中说明采用依据。新系统也要检查入口，缺失时如实报告。
 
-提出方案前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现) 核对目标模块的适用约束。
+提出方案前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现)，使用 `--tag design` 查询并核对目标模块的适用约束。
 
 ## 工作流程
 

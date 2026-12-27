@@ -170,11 +170,400 @@ class InstallTest(unittest.TestCase):
                         "name": skill_name,
                         "path": relative_skill_path,
                         "files": [".py"],
+                        "tags": ["implementation"],
                     }
                 ],
             },
         )
         return source
+
+    def test_extension_requires_tags_before_installing(self) -> None:
+        target = self.root / "target"
+        target.mkdir()
+        extension = self._create_extension()
+        path = extension / installer.EXTENSION_MANIFEST_NAME
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        del manifest["skills"][0]["tags"]
+        installer._write_json(path, manifest)
+        with self.assertRaisesRegex(ValueError, "tags.*refresh"):
+            self._install(target, extension_sources=[extension])
+        self.assertEqual([], list(target.iterdir()))
+        self.assertFalse(self.registry.exists())
+
+    def test_validate_extensions_filters_tags_and_preserves_rules(self) -> None:
+        target = self.root / "target"
+        target.mkdir()
+        extension = self._create_extension()
+        self._install(target, extension_sources=[extension])
+        expected = {
+            "schema_version": 1,
+            "extensions": [
+                {
+                    "name": "company-standards",
+                    "skills": [
+                        {
+                            "name": "std-company-python",
+                            "files": [".py"],
+                            "tags": ["implementation"],
+                        }
+                    ],
+                }
+            ],
+        }
+        self.assertEqual(expected, installer.validate_extensions(target))
+        self.assertEqual(
+            expected,
+            installer.validate_extensions(target, ["implementation", "review"]),
+        )
+        self.assertEqual(expected, installer.validate_extensions(target, []))
+        self.assertEqual(
+            {"schema_version": 1, "extensions": []},
+            installer.validate_extensions(target, ["requirements"]),
+        )
+
+    def _extension_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        env = os.environ.copy()
+        env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+        return subprocess.run(
+            [
+                sys.executable,
+                str(REPO_ROOT / "scripts/install_agentic_framework.py"),
+                *args,
+                "--registry",
+                str(self.registry),
+            ],
+            env=env,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+
+    def _extension_snapshot(self, target: Path) -> dict:
+        snapshot = {}
+        for directory, directories, files in os.walk(target, followlinks=False):
+            for name in directories + files:
+                path = Path(directory) / name
+                snapshot[path.relative_to(target).as_posix()] = (
+                    ("link", os.readlink(path))
+                    if path.is_symlink()
+                    else (
+                        ("file", path.read_bytes())
+                        if path.is_file()
+                        else ("directory", None)
+                    )
+                )
+        snapshot["registry"] = (
+            self.registry.read_bytes() if self.registry.exists() else None
+        )
+        return snapshot
+
+    def _legacy_extension_state(self, target: Path) -> None:
+        manifest_path = target / installer.MANIFEST_PATH
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for descriptor in manifest["extensions"]:
+            for skill in descriptor["skills"]:
+                del skill["tags"]
+            state_path = (
+                target / installer.EXTENSIONS_DIR / f"{descriptor['name']}.json"
+            )
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+            state["skills"] = descriptor["skills"]
+            installer._write_json(state_path, state)
+        installer._write_json(manifest_path, manifest)
+
+    def test_extension_rejects_invalid_tags_without_target_changes(
+        self,
+    ) -> None:
+        target = self.root / "target"
+        target.mkdir()
+        extension = self._create_extension()
+        path = extension / installer.EXTENSION_MANIFEST_NAME
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        for tags in (
+            None,
+            [],
+            "review",
+            [""],
+            ["Review"],
+            ["review_foo"],
+            ["review--foo"],
+            ["review-"],
+            ["review", "review"],
+            [1],
+            [{}],
+            ["需求"],
+        ):
+            with self.subTest(tags=tags):
+                manifest["skills"][0]["tags"] = tags
+                installer._write_json(path, manifest)
+                before = self._extension_snapshot(target)
+                result = self._extension_cli(
+                    str(target),
+                    "--profile",
+                    "tooling",
+                    "--extension",
+                    str(extension),
+                )
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertIn("tags", result.stderr)
+                self.assertEqual(before, self._extension_snapshot(target))
+
+    def test_extension_tag_cli_selects_any_and_is_read_only(self) -> None:
+        self._require_symlinks()
+        target = self.root / "中文 项目"
+        target.mkdir()
+        extension = self._create_extension()
+        path = extension / installer.EXTENSION_MANIFEST_NAME
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["skills"][0]["tags"] = ["review", "implementation"]
+        review_skill = extension / "skills/bp-company-review"
+        review_skill.mkdir()
+        (review_skill / "SKILL.md").write_text(
+            "# Review rules\n", encoding="utf-8"
+        )
+        manifest["skills"].append(
+            {
+                "name": "bp-company-review",
+                "path": "skills/bp-company-review",
+                "files": [".py"],
+                "tags": ["review"],
+            }
+        )
+        installer._write_json(path, manifest)
+        other = self._create_extension("domain-rules", "bp-company-domain")
+        other_path = other / installer.EXTENSION_MANIFEST_NAME
+        other_manifest = json.loads(other_path.read_text(encoding="utf-8"))
+        other_manifest["skills"][0]["tags"] = ["requirements"]
+        installer._write_json(other_path, other_manifest)
+        result = self._extension_cli(
+            str(target),
+            "--profile",
+            "tooling",
+            "--extension",
+            str(extension),
+            "--extension",
+            str(other),
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        before = self._extension_snapshot(target)
+        for args, expected in (
+            ([], ["company-standards", "domain-rules"]),
+            (["--tag", "implementation"], ["company-standards"]),
+            (["--tag", "review"], ["company-standards"]),
+            (
+                ["--tag", "review", "--tag", "requirements"],
+                ["company-standards", "domain-rules"],
+            ),
+            (["--tag", "custom-stage"], []),
+            (["--tag", "review", "--tag", "review"], ["company-standards"]),
+        ):
+            with self.subTest(args=args):
+                result = self._extension_cli(
+                    "--validate-extensions", str(target), *args
+                )
+                self.assertEqual(0, result.returncode, result.stderr)
+                payload = json.loads(result.stdout)
+                self.assertEqual(
+                    expected, [item["name"] for item in payload["extensions"]]
+                )
+                for overlay in payload["extensions"]:
+                    for skill in overlay["skills"]:
+                        self.assertEqual([".py"], skill["files"])
+                        self.assertIn("tags", skill)
+                if args == ["--tag", "implementation"]:
+                    self.assertEqual(
+                        ["std-company-python"],
+                        [
+                            skill["name"]
+                            for skill in payload["extensions"][0]["skills"]
+                        ],
+                    )
+                self.assertEqual(before, self._extension_snapshot(target))
+        for tag in ("", "Review", "review_foo", "review--foo"):
+            result = self._extension_cli(
+                "--validate-extensions", str(target), "--tag", tag
+            )
+            self.assertEqual(1, result.returncode, result.stderr)
+            self.assertEqual("", result.stdout)
+            self.assertEqual(before, self._extension_snapshot(target))
+
+    def test_tag_option_rejects_non_query_modes_before_writes(self) -> None:
+        target = self.root / "target"
+        target.mkdir()
+        for args in (
+            [],
+            [str(target), "--profile", "tooling"],
+            [str(target), "--uninstall"],
+            ["--refresh-all"],
+            ["--show-packs", str(REPO_ROOT)],
+        ):
+            with self.subTest(args=args):
+                result = self._extension_cli(*args, "--tag", "review")
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertIn(
+                    "--tag requires --validate-extensions", result.stderr
+                )
+                self.assertEqual([], list(target.iterdir()))
+                self.assertFalse(self.registry.exists())
+
+    def test_legacy_tags_require_migration_but_allow_uninstall(self) -> None:
+        target = self.root / "target"
+        target.mkdir()
+        extension = self._create_extension()
+        self._install(target, extension_sources=[extension])
+        self._legacy_extension_state(target)
+        path = extension / installer.EXTENSION_MANIFEST_NAME
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        del manifest["skills"][0]["tags"]
+        installer._write_json(path, manifest)
+        before = self._extension_snapshot(target)
+        for args in ([], ["--tag", "review"]):
+            result = self._extension_cli(
+                "--validate-extensions", str(target), *args
+            )
+            self.assertEqual(1, result.returncode, result.stderr)
+            self.assertIn("add tags to agentic-extension.json", result.stderr)
+            self.assertIn("--refresh-all", result.stderr)
+            self.assertEqual(before, self._extension_snapshot(target))
+        result = self._extension_cli("--refresh-all")
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("tags", result.stderr)
+        self.assertEqual(before, self._extension_snapshot(target))
+        result = self._extension_cli(str(target), "--uninstall")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertFalse((target / installer.MANIFEST_PATH).exists())
+        self.assertTrue(path.exists())
+
+    def test_legacy_tags_migrate_by_refresh_or_reinstall(self) -> None:
+        target = self.root / "target"
+        target.mkdir()
+        extension = self._create_extension()
+        self._install(target, extension_sources=[extension])
+        for args in (["--refresh-all"], [str(target), "--profile", "tooling"]):
+            with self.subTest(args=args):
+                self._legacy_extension_state(target)
+                result = self._extension_cli(*args)
+                self.assertEqual(0, result.returncode, result.stderr)
+                result = self._extension_cli(
+                    "--validate-extensions",
+                    str(target),
+                    "--tag",
+                    "implementation",
+                )
+                self.assertEqual(0, result.returncode, result.stderr)
+                skill = json.loads(result.stdout)["extensions"][0]["skills"][0]
+                self.assertEqual(["implementation"], skill["tags"])
+
+    def test_tag_filter_does_not_hide_broken_unmatched_links(self) -> None:
+        target = self.root / "target"
+        target.mkdir()
+        extension = self._create_extension()
+        self._install(target, extension_sources=[extension])
+        managed = target / ".codex/skills/std-company-python"
+        managed.unlink()
+        managed.symlink_to(REPO_ROOT / "README.md")
+        before = self._extension_snapshot(target)
+        result = self._extension_cli(
+            "--validate-extensions", str(target), "--tag", "review"
+        )
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("changed or replaced", result.stderr)
+        self.assertEqual(before, self._extension_snapshot(target))
+
+    def test_tag_snapshot_tampering_is_not_legacy(self) -> None:
+        target = self.root / "target"
+        target.mkdir()
+        extension = self._create_extension()
+        self._install(target, extension_sources=[extension])
+        state_path = (
+            target / installer.EXTENSIONS_DIR / "company-standards.json"
+        )
+        original = state_path.read_bytes()
+        for tags in (None, [], ["review", "review"], ["Review"], "review"):
+            with self.subTest(tags=tags):
+                state = json.loads(original)
+                state["skills"][0]["tags"] = tags
+                installer._write_json(state_path, state)
+                before = self._extension_snapshot(target)
+                result = self._extension_cli(
+                    "--validate-extensions", str(target), "--tag", "review"
+                )
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertIn("tags", result.stderr)
+                self.assertEqual(before, self._extension_snapshot(target))
+        state = json.loads(original)
+        del state["skills"][0]["tags"]
+        installer._write_json(state_path, state)
+        result = self._extension_cli(
+            "--validate-extensions", str(target), "--tag", "review"
+        )
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("does not match manifest links", result.stderr)
+        state_path.write_bytes(original)
+        manifest_path = target / installer.MANIFEST_PATH
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        del manifest["extensions"][0]["skills"][0]["tags"]
+        installer._write_json(manifest_path, manifest)
+        result = self._extension_cli(
+            "--validate-extensions", str(target), "--tag", "review"
+        )
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("does not match manifest links", result.stderr)
+
+    @unittest.skipUnless(os.name == "nt", "CP936 is a Windows host encoding")
+    def test_tag_cli_under_cp936_host_uses_utf8_children(self) -> None:
+        self._require_symlinks()
+        target = self.root / "中文 项目"
+        target.mkdir()
+        extension = self._create_extension()
+        self._install(target, extension_sources=[extension])
+        host = (
+            "import codecs, json, os, subprocess, sys; "
+            "assert sys.flags.utf8_mode == 0; "
+            "assert codecs.lookup(sys.stdout.encoding).name == codecs.lookup('cp936').name; "
+            "env = dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8'); "
+            "r = subprocess.run(sys.argv[1:], env=env, capture_output=True, "
+            "encoding='utf-8', timeout=30); "
+            "print(json.dumps([r.returncode, r.stdout, r.stderr]))"
+        )
+        env = dict(os.environ, PYTHONUTF8="0", PYTHONIOENCODING="cp936")
+        for expected in (0, 1):
+            if expected:
+                (target / ".codex/skills/std-company-python").unlink()
+            before = self._extension_snapshot(target)
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-X",
+                    "utf8=0",
+                    "-c",
+                    host,
+                    sys.executable,
+                    str(REPO_ROOT / "scripts/install_agentic_framework.py"),
+                    "--validate-extensions",
+                    str(target),
+                    "--tag",
+                    "implementation",
+                    "--registry",
+                    str(self.registry),
+                ],
+                env=env,
+                capture_output=True,
+                encoding="utf-8",
+                timeout=40,
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
+            code, stdout, stderr = json.loads(result.stdout)
+            self.assertEqual(expected, code, stderr)
+            if code == 0:
+                self.assertEqual(
+                    "std-company-python",
+                    json.loads(stdout)["extensions"][0]["skills"][0]["name"],
+                )
+            else:
+                self.assertIn("link is missing", stderr)
+                self.assertIn("中文 项目", stderr)
+            self.assertEqual(before, self._extension_snapshot(target))
 
     def test_build_operations_uses_directory_links_for_skills(self) -> None:
         operations = installer.build_operations(REPO_ROOT, "tooling", set())

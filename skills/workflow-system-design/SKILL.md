@@ -13,7 +13,7 @@ description: 系统设计。proposal.md 需求完整、需要建立或完善 des
 
 - 检查标准版 `proposal.md` 的背景、目标、需求和验收标准，运行 `python3 <workflow-code-generation 目录>/scripts/lint_spec.py <proposal.md> --phase design`。文件缺失、内容不完整或退出码非 0 时停止，转 `workflow-requirements-clarification`。
 - 设计前加载 [project-knowledge](../project-knowledge/SKILL.md)，按 §3.1～§3.2 定向读取知识，按 §3.5 输出回执并在设计中说明采用依据。涉及领域语义时按 §3.4 读共享模型；需要改变模型时加载 `bp-domain-modeling`，按知识合同记录。
-- 确定方案前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现) 核对目标模块的适用约束。
+- 确定方案前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现)，使用 `--tag design` 查询并核对目标模块的适用约束。
 
 ## 交付物
 

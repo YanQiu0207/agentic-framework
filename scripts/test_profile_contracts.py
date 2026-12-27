@@ -79,6 +79,62 @@ class ProfileContractTest(unittest.TestCase):
                 self.assertIn("## 知识冲突", text)
                 self.assertIn("## 实际 Diff 核对", text)
 
+    def test_overlay_workflows_declare_stage_tags(self) -> None:
+        """All Overlay consumers select a stage before loading rule content."""
+        for skill, tag in (
+            ("workflow-requirements-clarification", "requirements"),
+            ("workflow-quick-design", "design"),
+            ("workflow-system-design", "design"),
+            ("workflow-design-review", "design-review"),
+            ("workflow-code-generation", "implementation"),
+            ("workflow-test-generation", "testing"),
+            ("workflow-code-review", "review"),
+        ):
+            with self.subTest(skill=skill):
+                text = (ROOT / "skills" / skill / "SKILL.md").read_text(
+                    encoding="utf-8"
+                )
+                self.assertIn(f"`--tag {tag}`", text)
+                self.assertIn("execution-setup.md#overlay-规范发现", text)
+        guide = (
+            ROOT
+            / "skills/workflow-code-generation/reference/delegated-execution-guide.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("--tag implementation", guide)
+        self.assertIn("--tag testing", guide)
+
+    def test_overlay_stage_rules_preserve_loading_boundaries(self) -> None:
+        """Tag routing cannot bypass file matching or independent review input."""
+        setup = (
+            ROOT
+            / "skills/workflow-code-generation/reference/execution-setup.md"
+        ).read_text(encoding="utf-8")
+        for required in (
+            "--tag <当前步骤指定的 tag>",
+            "完整校验全部已安装扩展",
+            "不读取非候选 Skill 内容",
+            "无匹配时不加载",
+            "skills[].files",
+            "不绕过筛选补读",
+            "查询 tag 和扩展配置未变",
+        ):
+            self.assertIn(required, setup)
+        design_review = (
+            ROOT / "skills/workflow-design-review/SKILL.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "第 2 阶段仅测试文档能否独立读懂，不传规则或额外上下文",
+            design_review,
+        )
+        generation = (
+            ROOT / "skills/workflow-code-generation/SKILL.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("均在当前 tag 候选中且后缀匹配时", generation)
+        self.assertNotIn(
+            "项目提供 `std-company-java` 和 `std-company-java-supplement` 时两者一并加载",
+            generation,
+        )
+
     def test_removed_knowledge_skills_do_not_exist(self) -> None:
         for name in (
             "bp-cola-ddd",
