@@ -1,5 +1,9 @@
 # 2062 Overlay tag 实现证据
 
+## 追加维护的早期入口接线
+
+集成抽查补齐了实现前预检的读取时机：`workflow-code-generation` 固定基准后、轻量／标准实现分流前引用配置指南的唯一规则，不仅在收尾的交付指南中引用。新 Profile 时序用例先因入口链接缺失失败，补齐后 `22 passed in 0.13s`；Skill 图和差异检查均返回 0。没有修改既有审批或默认 Verify 行为。
+
 ## 追加维护的主目录复查
 
 Task 2 集成后，主编排方在最初报错的真实主目录、沿用固定基准 `1141da1` 执行 `capture_subject`，实际返回 `complete=true`、`limitations=[]`；原 5 个 `.artifacts` 未展开目录限制全部消失。原始结果保存在主目录 `.agentic-framework/review/2062/subject-main-fixed.json`，不以隔离夹具代替此项证据。

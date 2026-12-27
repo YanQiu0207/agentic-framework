@@ -41,7 +41,7 @@
 | `skills/workflow-quick-design/SKILL.md` | Overlay 入口 | 指定 `design` | 既有引用处 | 统一规范发现 |
 | `skills/workflow-system-design/SKILL.md` | Overlay 入口 | 指定 `design` | 既有引用处 | 统一规范发现 |
 | `skills/workflow-design-review/SKILL.md` | Overlay 入口 | 指定 `design-review` | 派发前引用处 | 保留第 2 阶段隔离要求 |
-| `skills/workflow-code-generation/SKILL.md` | Overlay 入口及 Java 场景 | 指定 `implementation`，禁止 Java 非候选绕过 | 步骤 4 | 统一规范发现 |
+| `skills/workflow-code-generation/SKILL.md` | Overlay 入口及 Java 场景、实现前覆盖预检 | 指定 `implementation`，禁止 Java 非候选绕过；固定基准后引用唯一预检规则 | 步骤 4、实现分流前 | 统一规范发现；配置指南的本地目录预检 |
 | `skills/workflow-test-generation/SKILL.md` | Overlay 入口 | 指定 `testing` | §4.1 | 统一规范发现 |
 | `skills/workflow-code-review/SKILL.md` | Overlay 入口 | 指定 `review`，保留审核依据约束 | 准备共同依据 | 统一规范发现 |
 | `skills/workflow-code-generation/reference/delegated-execution-guide.md` | 实现者规范读取 | 指向相同实现 tag | Phase 1 第 1 条 | 主 Skill 步骤 4 |
@@ -84,7 +84,7 @@
 
 执行 `py -3 -m pytest scripts/test_install_agentic_framework.py scripts/test_profile_contracts.py -q`、`py -3 scripts/lint_skill_graph.py`、Change 文档与任务检查；由编排方对最终集成复跑。全部为计划，真实结果写 `evidence.md`；未启用正式 Verify，不将定向测试报告为 Verify PASS。
 
-追加任务执行 `py -3 -m pytest scripts/test_native_subject.py -q`，用隔离嵌套 Git 仓库复现未声明产物目录的失败，再验证精确配置后恢复；同时证明未声明 `.github` 输入变化、被排除目录内 tracked／固定基准／required 输入变化仍改变主体，异常保留错误码并显示限制路径。配置 diff 只能新增 `.artifacts`，不得删除或改写原 checks。主编排方在真实主目录复跑 `capture_subject`，确认原 5 项限制消失；无关文档不纳入提交。
+追加任务执行 `py -3 -m pytest scripts/test_native_subject.py -q`，用隔离嵌套 Git 仓库复现未声明产物目录的失败，再验证精确配置后恢复；同时证明未声明 `.github` 输入变化、被排除目录内 tracked／固定基准／required 输入变化仍改变主体，异常保留错误码并显示限制路径。Profile 合同另检查主入口的覆盖预检引用在实现分流前，而非仅在收尾指南中出现。配置 diff 只能新增 `.artifacts`，不得删除或改写原 checks。主编排方在真实主目录复跑 `capture_subject`，确认原 5 项限制消失；无关文档不纳入提交。
 
 ## 8. 发布与运维
 

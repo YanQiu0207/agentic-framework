@@ -18,7 +18,7 @@
 | `skills/workflow-quick-design/SKILL.md` | 修改 | `design` 查询 |
 | `skills/workflow-system-design/SKILL.md` | 修改 | `design` 查询 |
 | `skills/workflow-design-review/SKILL.md` | 修改 | `design-review` 查询，保留独立理解测试隔离 |
-| `skills/workflow-code-generation/SKILL.md` | 修改 | `implementation` 查询及 Java 候选约束 |
+| `skills/workflow-code-generation/SKILL.md` | 修改 | `implementation` 查询、Java 候选约束及实现分流前的内容覆盖预检 |
 | `skills/workflow-test-generation/SKILL.md` | 修改 | `testing` 查询 |
 | `skills/workflow-code-review/SKILL.md` | 修改 | `review` 查询，保留既有评审依据约束 |
 | `skills/workflow-code-generation/reference/execution-setup.md` | 修改 | 统一 tag 筛选、后缀交集、失败及缓存规则 |

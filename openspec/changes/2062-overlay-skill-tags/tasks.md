@@ -83,7 +83,7 @@ Task 1：Overlay tag 查询与 Workflow 加载闭环 → Task 2：用户追加�
 - 状态：完成
 - attempts：0
 - control_stage：completed
-- 文件：design.md §4.4 追加的配置、代码、测试、3 份技能参考、Issue，以及本 Change 的 `delivery.md`、`evidence.md`。
+- 文件：design.md §4.4 追加的配置、代码、测试、3 份技能参考、代码生成主入口及 Profile 时序合同、Issue，以及本 Change 的 `delivery.md`、`evidence.md`。
 - depends_on: Task 1
 - review_profile: standard
 - 文档映射：proposal.md §3.3 第 7 项；design.md §4.4 追加决定与 §7 追加验证。
