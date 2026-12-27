@@ -1,5 +1,23 @@
 # 2062 Overlay tag 实现证据
 
+## 独立审核与归档复核
+
+独立只读 `comprehensive-reviewer` 首审返回 `PASS`，P0／P1 均为 0，保留 2 项非阻塞 P2：Python 查询接口传入裸字符串会按字符匹配（当前 CLI 与 7 个 Workflow 传列表，不受影响）；6 处新增 Python 行超过 80 字符。本次不扩展修复，交用户决定。首审原文及 JSON 原样保存在集成 Worktree 的 `.agentic-framework/review/2062/initial-response.txt`、`review-initial.json`。
+
+归档仅改变 Change 路径、Proposal 终态、知识索引和本段证据／轮次元数据，不修改实现、配置或测试行为。归档后另发 `mode: re-review` 第 1 轮，只复核这些收口差异并重新出具绑定新内容的报告；不复用归档前主体，不启动第二次全量首审。最终原始报告与交付门输出保留在同一审核产物目录。
+
+## 最终集成回归
+
+干净集成 Worktree 的最终回归实际执行：
+
+```powershell
+py -3 -m pytest scripts/test_install_agentic_framework.py scripts/test_profile_contracts.py scripts/test_framework_packs.py scripts/test_native_subject.py scripts/test_native_delivery.py scripts/test_check_delivery.py -q
+```
+
+退出码 0，`304 passed in 362.98s`，无跳过。随后补齐实现前预检入口的 2 个文件后，主编排方复跑 `py -3 -m pytest scripts/test_profile_contracts.py -q`，退出码 0，`22 passed in 0.10s`；其余代码未变化，不把两个重叠批次相加为一次测试计数。
+
+Skill 图 `errors=0 warnings=0`，任务 `state_consistency_errors=0`，`git diff --check` 返回 0。以 JSON 结构逐字段比较 `1141da1:verify.config.json` 与当前配置，确认仅在原 `local_exclude_dirs` 末尾追加 `.artifacts`，其他字段及全部 checks 完全相同。正式 Verify 未启用；上述为相关回归，不是全仓测试或 Verify PASS。
+
 ## 追加维护的早期入口接线
 
 集成抽查补齐了实现前预检的读取时机：`workflow-code-generation` 固定基准后、轻量／标准实现分流前引用配置指南的唯一规则，不仅在收尾的交付指南中引用。新 Profile 时序用例先因入口链接缺失失败，补齐后 `22 passed in 0.13s`；Skill 图和差异检查均返回 0。没有修改既有审批或默认 Verify 行为。

@@ -3,7 +3,7 @@
 **作者**：Codex
 **日期**：2026-12-27
 **变更**：2062-overlay-skill-tags
-**状态**：Approved
+**状态**：Archived
 
 ## 1. 背景
 

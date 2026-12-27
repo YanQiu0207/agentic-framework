@@ -1,5 +1,23 @@
 # 2062 Overlay tag 交付说明
 
+## 任务归因
+
+- **Feature**: 2062-overlay-skill-tags
+- **Task**: Task 1 / Overlay tag 查询与加载闭环
+- **Review Profile**: standard
+- **Review Retries**: 1
+- **Verify Retries**: 0
+- **Manual Intervention**: 配置维护范围由用户追加确认
+
+## 任务归因
+
+- **Feature**: 2062-overlay-skill-tags
+- **Task**: Task 2 / 本地产物配置维护、覆盖预检与诊断
+- **Review Profile**: standard
+- **Review Retries**: 1
+- **Verify Retries**: 0
+- **Manual Intervention**: 无
+
 ## 提交文件清单
 
 本 Change 的需求、设计、任务与 Delta 已由主编排方建立；实现提交覆盖下表中的代码、消费方、测试、知识及本说明。最终提交状态和审核结论由主编排方核对，真实执行证据见 `evidence.md`。
