@@ -1,5 +1,11 @@
 # 2062 Overlay tag 实现证据
 
+## 追加维护的主目录复查
+
+Task 2 集成后，主编排方在最初报错的真实主目录、沿用固定基准 `1141da1` 执行 `capture_subject`，实际返回 `complete=true`、`limitations=[]`；原 5 个 `.artifacts` 未展开目录限制全部消失。原始结果保存在主目录 `.agentic-framework/review/2062/subject-main-fixed.json`，不以隔离夹具代替此项证据。
+
+主目录无关未跟踪文档保持不动；最终交付审核仍在干净集成 Worktree 上绑定本任务提交内容，避免把无关文档纳入交付主体。这与主目录覆盖问题已修复是两个独立结论。
+
 ## 范围与环境
 
 - 实现位于独立分支 `feat/2062-overlay-tags`，代码基线为 `1141da1`，已批准 Change 由 `b794ff2` 引入。

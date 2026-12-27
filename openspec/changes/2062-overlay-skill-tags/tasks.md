@@ -79,10 +79,10 @@ Task 1：Overlay tag 查询与 Workflow 加载闭环 → Task 2：用户追加�
     - [x] 1.2：实现 tags、查询过滤、状态兼容和全部消费方接线。
     - [x] 1.3：定向回归、CLI 正反例、交付说明与知识同步。
 
-### 任务 2：[ ] 本地产物配置维护、覆盖预检与诊断
-- 状态：进行中
+### 任务 2：[x] 本地产物配置维护、覆盖预检与诊断
+- 状态：完成
 - attempts：0
-- control_stage：running
+- control_stage：completed
 - 文件：design.md §4.4 追加的配置、代码、测试、3 份技能参考、Issue，以及本 Change 的 `delivery.md`、`evidence.md`。
 - depends_on: Task 1
 - review_profile: standard
@@ -96,18 +96,18 @@ Task 1：Overlay tag 查询与 Workflow 加载闭环 → Task 2：用户追加�
     - `skills/workflow-verification/reference/config-guide.md` — 现有配置维护规则与信任边界。
 - 实现参考: design.md §4.4 追加清单；现有 local_directory_prefixes、capture_subject、SubjectError 和本地目录保护测试。
 - verification:
-    - [ ] `py -3 -m pytest scripts/test_native_subject.py -q` 返回 0，无因本次修改产生的跳过或缩减。
-    - [ ] 配置只追加 `.artifacts`，原 checks、默认排除与基线不变；反例证明不排除所有点目录，tracked／base／显式输入仍参与。
-    - [ ] `py -3 scripts/lint_skill_graph.py`、`git diff --check` 返回 0；新诊断保留错误码并包含实际限制路径。
-    - [ ] 独立夹具先复现缺配置失败，再证明精确声明恢复；结果写入现有 evidence.md。
+    - [x] `py -3 -m pytest scripts/test_native_subject.py -q` 返回 0，无因本次修改产生的跳过或缩减。
+    - [x] 配置只追加 `.artifacts`，原 checks、默认排除与基线不变；反例证明不排除所有点目录，tracked／base／显式输入仍参与。
+    - [x] `py -3 scripts/lint_skill_graph.py`、`git diff --check` 返回 0；新诊断保留错误码并包含实际限制路径。
+    - [x] 独立夹具先复现缺配置失败，再证明精确声明恢复；结果写入现有 evidence.md。
 - artifacts:
     - 本项目排除配置、增强错误诊断与回归。
     - 3 份技能参考和项目 Issue。
     - 更新后的 `delivery.md`、`evidence.md`。
 - 子任务：
-    - [ ] 2.1：新增复现与输入保护测试，运行先失败对照。
-    - [ ] 2.2：精确配置、诊断及技能规则实现。
-    - [ ] 2.3：定向回归及故障记录、交付说明同步。
+    - [x] 2.1：新增复现与输入保护测试，运行先失败对照。
+    - [x] 2.2：精确配置、诊断及技能规则实现。
+    - [x] 2.3：定向回归及故障记录、交付说明同步。
 
 ## 文档覆盖映射
 
