@@ -49,10 +49,13 @@ Overlay 当前按文件后缀发现候选，再由 Agent 阅读名称与描述�
 4. 不匹配 tag 的扩展若存在被替换链接，查询仍失败，不以空匹配绕过信任校验。
 5. `--tag` 只可与 `--validate-extensions` 一起使用；7 个入口使用正确 tag，设计评审独立可读性阶段仍不传额外规则。
 6. 安装、Profile 合同、Skill 引用图及新增用例通过；CLI 正反例证明筛选与只读性，中文错误输出兼容 CP936 宿主。
+7. 后续用户明确要求修复主目录内容指纹问题：在独立配置维护步骤中，把已核实为未跟踪本地产物的 `.artifacts` 加入当前项目既有 `local_exclude_dirs`，保留全部检查项和基线；不得按点目录通配排除。补充技能预检及带具体限制路径的失败诊断，回归证明其他点目录、已跟踪／固定基准和显式输入不被隐藏。
 
 ## 4. 知识影响
 
 更新 `README.md`、`openspec/specs/backend/framework/install-agentic-framework/overview.md`、`interfaces.md`、`verification.md`；Delta 位于本 Change 的 `specs/backend/framework/install-agentic-framework/overlay-tags.md`。规范发现只补充规则，不改变已有批准、权限、审查与失败停止要求。
+
+主目录排除修复是老板在集成验证期间明确追加的配置维护任务；同步现有配置指南和审核／交付入口，修复并验证后记录项目 Issue。不得修改全局默认排除或重采旧基线。
 
 ## 5. 参考资料
 

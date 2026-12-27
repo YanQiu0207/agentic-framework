@@ -1,12 +1,12 @@
 # 实施任务清单
 
 > 由 proposal.md / design.md / Delta 生成
-> 任务总数：1
+> 任务总数：2
 > 核心原则：一条端到端契约链，同批修改校验、加载调用方、测试与用法，不交付不接线的中间能力。
 
 ## 依赖关系总览
 
-Task 1：Overlay tag 查询与 Workflow 加载闭环 → 主编排方集成验证和最终 Review。
+Task 1：Overlay tag 查询与 Workflow 加载闭环 → Task 2：用户追加的本地产物配置维护与预检 → 主编排方集成验证和最终 Review。
 
 ## 变更影响概览
 
@@ -23,6 +23,9 @@ Task 1：Overlay tag 查询与 Workflow 加载闭环 → 主编排方集成验�
 | `README.md` | 修改 | Task 1 | 示例及迁移 |
 | `openspec/specs/backend/framework/install-agentic-framework/overview.md`、`interfaces.md`、`verification.md` | 修改 | Task 1 | 长期知识同步 |
 | 本 Change 的 `delivery.md`、`evidence.md` | 新增 | Task 1 | 交付清单与真实测试证据 |
+| `verify.config.json`、`scripts/native_subject.py`、`scripts/test_native_subject.py` | 修改 | Task 2 | 精确排除、限制诊断与回归 |
+| `skills/workflow-verification/reference/config-guide.md`、`skills/workflow-code-generation/reference/delivery-guide.md`、`skills/workflow-code-review/reference/reviewer-prompts.md` | 修改 | Task 2 | 单一预检规则和入口接线 |
+| `openspec/issues/local-artifact-subject-coverage.md`、`openspec/issues/index.md` | 新增／修改 | Task 2 | 经验证的项目故障记录 |
 
 ### 受影响接口
 
@@ -76,6 +79,36 @@ Task 1：Overlay tag 查询与 Workflow 加载闭环 → 主编排方集成验�
     - [x] 1.2：实现 tags、查询过滤、状态兼容和全部消费方接线。
     - [x] 1.3：定向回归、CLI 正反例、交付说明与知识同步。
 
+### 任务 2：[ ] 本地产物配置维护、覆盖预检与诊断
+- 状态：进行中
+- attempts：0
+- control_stage：running
+- 文件：design.md §4.4 追加的配置、代码、测试、3 份技能参考、Issue，以及本 Change 的 `delivery.md`、`evidence.md`。
+- depends_on: Task 1
+- review_profile: standard
+- 文档映射：proposal.md §3.3 第 7 项；design.md §4.4 追加决定与 §7 追加验证。
+- 说明：这是用户明确授权的配置维护任务，不是为了使原验证过关临时放宽门禁。只在当前项目原有列表加入经核实的 `.artifacts`，不改默认排除、检查项、基线或输入保护；使失败诊断暴露具体路径，并在现有技能流程中前置预检。保持 tag 行为不变。
+- context_files:
+    - `verify.config.json` — 本地目录显式配置和原有 checks。
+    - `scripts/native_subject.py` — capture、compute、比较及排除边界。
+    - `scripts/vcs.py` — untracked 枚举与 nested repository 输入。
+    - `scripts/test_native_subject.py` — 真实 Git／SVN 输入覆盖测试。
+    - `skills/workflow-verification/reference/config-guide.md` — 现有配置维护规则与信任边界。
+- 实现参考: design.md §4.4 追加清单；现有 local_directory_prefixes、capture_subject、SubjectError 和本地目录保护测试。
+- verification:
+    - [ ] `py -3 -m pytest scripts/test_native_subject.py -q` 返回 0，无因本次修改产生的跳过或缩减。
+    - [ ] 配置只追加 `.artifacts`，原 checks、默认排除与基线不变；反例证明不排除所有点目录，tracked／base／显式输入仍参与。
+    - [ ] `py -3 scripts/lint_skill_graph.py`、`git diff --check` 返回 0；新诊断保留错误码并包含实际限制路径。
+    - [ ] 独立夹具先复现缺配置失败，再证明精确声明恢复；结果写入现有 evidence.md。
+- artifacts:
+    - 本项目排除配置、增强错误诊断与回归。
+    - 3 份技能参考和项目 Issue。
+    - 更新后的 `delivery.md`、`evidence.md`。
+- 子任务：
+    - [ ] 2.1：新增复现与输入保护测试，运行先失败对照。
+    - [ ] 2.2：精确配置、诊断及技能规则实现。
+    - [ ] 2.3：定向回归及故障记录、交付说明同步。
+
 ## 文档覆盖映射
 
 | 文档章节 | 任务 | 说明 |
@@ -84,3 +117,4 @@ Task 1：Overlay tag 查询与 Workflow 加载闭环 → 主编排方集成验�
 | proposal.md §5、research.md | Task 1 | 实现定位与来源，不新增功能 |
 | design.md §4～§9 | Task 1 | 接口、兼容、风险、验证与发布 |
 | Delta 全文 | Task 1 | 同步长期模块文档 |
+| proposal.md §3.3 第 7 项、design.md §4.4 与 §7 追加范围 | Task 2 | 经用户授权修复本地配置和预检，而非绕过门禁 |

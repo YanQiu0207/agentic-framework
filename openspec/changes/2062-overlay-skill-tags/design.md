@@ -49,12 +49,21 @@
 | `openspec/specs/backend/framework/install-agentic-framework/overview.md` | Overlay 概览 | 同步清单和查询能力 | 外部规范章节 | 既有源码定位规则 |
 | `openspec/specs/backend/framework/install-agentic-framework/interfaces.md` | CLI 输入 | 补充 `--tag` | CLI 列表 | 既有只读查询 |
 | `openspec/specs/backend/framework/install-agentic-framework/verification.md` | Overlay tag 验证地图 | 隔离 CLI 正反例 | 既有地图追加章节 | 只读查询与状态前后比较 |
+| `verify.config.json` | `local_exclude_dirs` | 仅追加本项目 `.artifacts` | 现有本地目录列表 | `scripts/native_subject.py:105` 现有目录剪枝，保留 checks |
+| `scripts/native_subject.py` | `SubjectError`、`compute_subject_id`、`require_same_subject` | 在保持错误码与失败关闭的前提下附带具体 limitations | 现有异常和不完整覆盖分支 | `capture_subject` 已返回 limitations，不新增排除算法 |
+| `scripts/test_native_subject.py` | 内容覆盖与本地目录用例 | 复现嵌套 Git 产物阻塞、精确排除恢复及隐藏输入保护 | 现有本地目录测试旁 | `test_local_directories_pruned_but_other_dot_inputs_survive` 与 tracked / explicit 输入测试 |
+| `skills/workflow-verification/reference/config-guide.md` | 本地目录排除 | 增补唯一预检及配置维护规则 | 现有 `local_exclude_dirs` 章节 | 沿用冻结基线和受控维护机制 |
+| `skills/workflow-code-generation/reference/delivery-guide.md` | 正式验证前收口 | 接线内容覆盖预检，不把换 Worktree 当配置修复 | 既有收口步骤 | 引用配置指南，不复制规则 |
+| `skills/workflow-code-review/reference/reviewer-prompts.md` | 派发前固定主体 | 接线完整性与限制诊断要求 | 既有 compute_subject_id 说明 | 引用配置指南，不降低审查要求 |
+| `openspec/issues/local-artifact-subject-coverage.md`、`openspec/issues/index.md` | 已验证故障 | 记录原因、修复和点目录边界 | 验证通过后新增并接索引 | 当前项目 Issue 约定，不写公共库 |
 
 **接口与数据结构**：Skill 条目新增 `tags: list[str]`。查询接受可选 tag 集合；不传与传空选择应保持明确一致，无可变默认值。输出仍为 `schema_version` 和 `extensions`，技能条目含 `name`、`files`、`tags`；显式筛选时不返回无匹配技能的扩展容器。现有快照、哈希和受管链接交叉校验不变。
 
 **关键流程**：`main` → 参数组合校验 → `validate_extensions` → Manifest 来源核对 → `_load_extension_states` → 全部客户端链接验证 → 全部技能 tag 校验 → 任一 tag 匹配 → JSON。安装沿用 `_load_extensions` → `_load_extension` → 原事务；卸载通过旧状态兼容读取，仍验证受管路径。
 
 **深模块检查**：校验与 tag 选择集中在已有查询接口，调用者只需当前 tag 与目标文件后缀，不再读非候选描述猜阶段。代价是一个 CLI 选择参数与显式旧清单迁移；不新增包装层或依赖。
+
+**用户追加的配置维护决定**：当前项目 `.artifacts` 中 5 个未展开的嵌套仓库目录造成指纹不完整，见 `evidence.md`「审核主体隔离」。老板明确要求修改技能和代码消除该问题。仅使用现有配置把已核实的本地目录剪枝；不新增默认点目录排除、不删除目录、不修改任何 checks／基线，不把未知点目录视为临时产物。异常诊断沿用 `SubjectError.code`，只在已有不完整覆盖异常中附带实际 limitations；没有完整覆盖仍失败。配置维护结束后对新策略重取 Review 主体，不沿用旧指纹或报告。
 
 ## 5. 假设与未决事项
 
@@ -63,6 +72,7 @@
 | D1 | 使用 6 个阶段 tag，快速设计和系统设计共享 `design` | 老板已确认上一轮方案 | §4.2、§4.4 | 已批准 |
 | D2 | 旧 Overlay 必须补齐 tag，不默认全阶段加载；保留卸载 | 老板已确认迁移取舍 | §4.3 | 已批准 |
 | D3 | 不增加项目 tag、继承及复杂表达式 | 老板已确认范围，安装选择已解决项目隔离 | §4.2 | 已批准 |
+| D4 | 精确修正本项目 `.artifacts` 排除，并补技能预检、异常诊断及回归；禁止泛化为排除所有点目录 | 老板追加「修改下相关技能和代码，消除这个问题」；现有配置维护机制 | §4.4、§7 | 已批准 |
 
 ## 6. 风险
 
@@ -73,6 +83,8 @@
 已有接口是测试接点：用临时 Overlay 和目标项目，通过真实 CLI 安装、查询、迁移和卸载；替换 Registry 路径避免用户级写入。低层单元测试验证非法列表，CLI 用例验证参数互斥、任一匹配、空匹配与只读性。信任反例篡改非匹配 Skill 链接应报错。Windows 子进程使用 UTF-8 捕获，另以 CP936 宿主执行中文路径正反例。
 
 执行 `py -3 -m pytest scripts/test_install_agentic_framework.py scripts/test_profile_contracts.py -q`、`py -3 scripts/lint_skill_graph.py`、Change 文档与任务检查；由编排方对最终集成复跑。全部为计划，真实结果写 `evidence.md`；未启用正式 Verify，不将定向测试报告为 Verify PASS。
+
+追加任务执行 `py -3 -m pytest scripts/test_native_subject.py -q`，用隔离嵌套 Git 仓库复现未声明产物目录的失败，再验证精确配置后恢复；同时证明未声明 `.github` 输入变化、被排除目录内 tracked／固定基准／required 输入变化仍改变主体，异常保留错误码并显示限制路径。配置 diff 只能新增 `.artifacts`，不得删除或改写原 checks。主编排方在真实主目录复跑 `capture_subject`，确认原 5 项限制消失；无关文档不纳入提交。
 
 ## 8. 发布与运维
 
