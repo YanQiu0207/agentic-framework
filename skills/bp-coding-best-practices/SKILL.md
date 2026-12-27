@@ -31,4 +31,4 @@ description: 编码或审查代码时，核对业务规则归属、局部惯例�
 
 ## 按需参考
 
-模块、接口或并发设计用 `bp-component-design`，语言约定看对应的 `std-*`。需核对命名与格式时读 [可读性规则](reference/readability.md)，涉及 C++ 资源、类型或整数安全时读 [安全性规则](reference/safety.md)。
+模块、接口或并发设计用 `bp-component-design`，语言约定看对应的 `std-*`。需核对命名、格式或状态作用域时读 [可读性规则](reference/readability.md)，涉及 C++ 资源、类型或整数安全时读 [安全性规则](reference/safety.md)。

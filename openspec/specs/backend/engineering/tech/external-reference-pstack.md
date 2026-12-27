@@ -95,6 +95,24 @@ pstack 把 token 和流程押在「运行出来的证据」上：少写代码，
 
 Change 2063 对照 `arena`、`architect`、`interrogate`、`swarm` 与原型、多阶段计划剧本的原始文本，把候选比较机制接入[系统架构探索](../../../../../skills/bp-architecture-design/reference/architecture-exploration.md) §2～§3：比较标准不交给候选、候选附放弃理由、子 Agent 产出候选时另派只读评判者、基础方案选择与打平规则、同一类操作只保留一种做法。`architect` 的「变通反复出现就重新设计」接入 `skills/workflow-code-generation/SKILL.md` 步骤 1。逐条对照与不吸收理由见 [2063 调研](../../../../changes/2063-architecture-exploration/research.md) §2.1；跨厂商评判仍属下方待评估候选。
 
+## 补充吸收（2026-12-27，原则篇）
+
+来源是指南「用原则名称引导 Agent」及对应的 `principle-*` 技能原文。24 条中多数已有对应规则，本次补三处缺口：
+
+| pstack 原则 | 落点 |
+| --- | --- |
+| Attack the Premise | `skills/workflow-code-generation/SKILL.md` 步骤 1：两次修复卡在同一检查时先检验共同前提；下放指南 Phase 1 引用该规则 |
+| Migrate Callers Then Delete Legacy APIs | `task_planning_guide.md` 原则 6：无兼容需求时同一 Change 内删除旧接口 |
+| Minimize Reader Load | `skills/bp-coding-best-practices/reference/readability.md`「缩小状态范围」 |
+
+未吸收：
+
+- Outcome-Oriented Execution 允许计划内的中间态破坏，与任务拆解要求的「每个任务编译可通过」冲突。
+- Subtract Before You Add 要求先删死代码再构建，与「既有问题另报，请示后再改」冲突。
+- 按名称点名原则、回复中列出所用原则：需要原则技能和总索引，理由同下方「单一总入口」。
+
+这三处只做了文本与契约测试检查，尚无效果评测。
+
 ## 待评估候选
 - 交接文档或交付报告对照会话转录核对（参考 `show-me-your-work` 的审计步骤）。
 - `evaluation/` 对候选方盲测：候选看不到评测字眼，不让候选自报用了哪些技能。
