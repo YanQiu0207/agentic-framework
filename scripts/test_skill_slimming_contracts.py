@@ -26,8 +26,9 @@ def test_task_template_dependency_uses_real_parser() -> None:
     guide = read(
         "skills/workflow-code-generation/reference/task_planning_guide.md"
     )
-    examples = re.findall(r"```markdown\n(.*?)```", guide, re.S)
-    template = next(text for text in examples if "depends_on:" in text)
+    # 外层围栏可用 4 个反引号包住内嵌的 mermaid 块，按同长度围栏配对
+    examples = re.findall(r"^(`{3,})markdown\n(.*?)^\1$", guide, re.S | re.M)
+    template = next(text for _, text in examples if "depends_on:" in text)
     tasks = lint_task_deps.parse_tasks(template)
     assert tasks[1]["deps"] == set()
     assert tasks[2]["deps"] == {1}
