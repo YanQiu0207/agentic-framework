@@ -133,6 +133,24 @@ class LintSpecTest(unittest.TestCase):
         text = "<!--\n**状态**: Draft\n-->\n" + FILLED_DESIGN
         self.assertEqual("Approved", lint_spec.parse_status(text + "\n**状态**: Draft"))
 
+    def test_component_design(self) -> None:
+        section = """### 4.4 模块与组件设计
+#### 目录与职责
+cache/LocalCache：负责本地缓存。
+#### 实现约束
+限 cache/，不改变公共接口。
+"""
+        old = FILLED_DESIGN[FILLED_DESIGN.index("### 4.4"):FILLED_DESIGN.index("## 5.")]
+        design = FILLED_DESIGN.replace(old, section)
+        blank = DESIGN_TEMPLATE.split("### 4.4")[1].split("## 5.")[0]
+        for phase in ("design-check", "design-code"):
+            errors = lint_spec.lint(FILLED_DESIGN.replace(old, "### 4.4" + blank), phase, DESIGN_TEMPLATE)
+            self.assertEqual(2, sum("§4.4" in e for e in errors))
+            self.assertEqual([], lint_spec.lint(design, phase, DESIGN_TEMPLATE))
+            for line in ("cache/LocalCache：负责本地缓存。", "限 cache/，不改变公共接口。"):
+                errors = lint_spec.lint(design.replace(line, "TODO"), phase, DESIGN_TEMPLATE)
+                self.assertTrue(any("§4.4" in e for e in errors), errors)
+
     def test_design_change_table_required(self) -> None:
         """§4.4 只写散文、没有改动清单表格时拦下。"""
         design = FILLED_DESIGN.replace(
@@ -144,11 +162,7 @@ class LintSpecTest(unittest.TestCase):
 
     def test_design_change_table_template_row_not_counted(self) -> None:
         """只保留模板示例行等于没填。"""
-        example = next(
-            line.strip()
-            for line in DESIGN_TEMPLATE.splitlines()
-            if line.startswith("| `path/to/file`")
-        )
+        example = "| `path/to/file` | `FooHandler` | 新增 | 示例 | `path/to/bar.py:42` |"
         design = FILLED_DESIGN.replace(
             "| `cache/local.py` | `LocalCache` | 新增 | 紧跟 `RedisCache` 之后 | `cache/redis.py:12` `RedisCache` |",
             example,
@@ -194,7 +208,7 @@ class LintSpecTest(unittest.TestCase):
         guidance = next(
             line.strip()
             for line in DESIGN_TEMPLATE.splitlines()
-            if line.startswith("> 写到实现者")
+            if line.startswith("> 只画")
         )
         design = FILLED_DESIGN.replace(
             FILLED_DESIGN[FILLED_DESIGN.index("| 文件") : FILLED_DESIGN.index("## 5.")],

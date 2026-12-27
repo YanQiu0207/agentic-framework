@@ -8,8 +8,7 @@
   要求 1~3 章存在且有实质内容；不适用的章节必须显式标 `N/A`。
   （第 4 章起是知识影响与参考资料，不在此校验范围。）
 - **design.md**：用 `--phase design-check` 检查完整性，编码前用 `--phase design-code` 另查 Approved。两者均要求 4~9 章存在且有实质内容
-  （design 沿用旧 spec 全局章节号 4~9）；§4.4 改动清单至少一行，
-  每行写文件和参照实现（无同类实现时写「无，已查 …」）。
+  （design 沿用旧 spec 全局章节号 4~9）；§4.4 检查目录与职责、实现约束，旧版仍检查改动清单。
 - **Quick Draft**：要求 问题 / 目标 / 整体方案 / 验收标准 四节有实质内容。
 
 「实质内容」判定：对照生成用模板（默认随框架仓库定位，可用 `--template` 覆盖），
@@ -171,13 +170,22 @@ def is_blank_cell(cell: str) -> bool:
     return value.lower() in BLANK_CELLS or bool(PLACEHOLDER_RE.match(value))
 
 
-def change_table_errors(chapter4: str, template: set[str] | None) -> list[str]:
-    """§4.4 改动清单：至少一行真实改动，每行写文件和参照实现。"""
+def component_design_errors(chapter4: str, template: set[str] | None) -> list[str]:
+    """检查组件边界；旧版「实现要点」沿用表格校验。"""
     if chapter4.strip().startswith("N/A"):
         return []
-    body = quick_section_bodies(chapter4).get("实现要点")
+    sections = quick_section_bodies(COMMENT_RE.sub("", chapter4))
+    if "模块与组件设计" in sections:
+        body = sections["模块与组件设计"]
+        parts = quick_section_bodies(re.sub(r"^#### ", "### ", body, flags=re.MULTILINE))
+        return [
+            f"§4.4 缺少「{name}」或内容为空"
+            for name in ("目录与职责", "实现约束")
+            if not has_substance(parts.get(name, ""), template)
+        ]
+    body = sections.get("实现要点")
     if body is None:
-        return ["缺少「### 4.4 实现要点」小节"]
+        return ["缺少「### 4.4 模块与组件设计」小节"]
     # 跳过模板引导语和「深模块检查」行后，首行写 N/A 视为整节不适用
     first = next(
         (
@@ -213,7 +221,8 @@ def change_table_errors(chapter4: str, template: set[str] | None) -> list[str]:
     for line in lines[header_at + 1:]:
         if not line.startswith("|"):  # 表格到此结束
             break
-        is_example = template is not None and line in template
+        # 旧版模板不再随框架分发，仍排除其示例路径。
+        is_example = line.startswith("| `path/to/file`") or (template is not None and line in template)
         if set(line) <= set("|-: ") or is_example:
             continue  # 分隔行、模板示例行
         rows.append(line)
@@ -275,7 +284,7 @@ def lint(text: str, phase: str, template_text: str | None) -> list[str]:
         and 4 in chapters
         and has_substance(chapters[4], template)
     ):
-        errors.extend(change_table_errors(chapters[4], template))
+        errors.extend(component_design_errors(chapters[4], template))
     return errors
 
 
