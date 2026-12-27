@@ -44,3 +44,21 @@ CP936 首次用例错误地比较 `sys.stdout.encoding == "cp936"`，实测 Pyth
 | `git diff --check` | 0 | 无差异空白错误 |
 
 新增的 10 个安装器用例覆盖源清单、只读查询、CLI 参数、旧状态迁移／卸载、信任反例和 CP936；新增 2 个 Profile 用例覆盖 7 个入口及加载边界。测试过程中存在已安装 `pytest-asyncio` 的默认 fixture loop scope 弃用警告，不影响上述退出码，未为本任务修改全局或项目测试配置。
+
+## 主编排方最终集成复核
+
+实现提交已纳入主目录，主编排方抽查了筛选顺序、旧状态兼容、真实 CLI 快照及 7 个入口合同后复跑：
+
+| 命令 | 退出码 | 实际结果 |
+| --- | --- | --- |
+| `py -3 -m pytest scripts/test_install_agentic_framework.py scripts/test_profile_contracts.py scripts/test_framework_packs.py -q` | 0 | `106 passed in 46.57s`，无跳过；包括 CLI 查询、迁移、旧卸载、信任反例及 CP936 宿主 |
+| `py -3 scripts/lint_skill_graph.py` | 0 | `skills=33 commands=19 agents=17`，`errors=0 warnings=0` |
+| `git diff --check` | 0 | 无差异空白错误 |
+
+知识已同步至安装模块现有概览、接口及验证地图。独立只读调研核对了调用链与旧状态兼容；它不是最终代码审核。最终审核原始回答及机器报告保存在 `.agentic-framework/review/2062/`，由只读审查进程生成，主编排方仅原样保存。未运行 Verify，不声明 Runtime、Trust Gate 或对模型加载的宿主级硬隔离；未修改用户项目或外部 Overlay。
+
+## 审核主体隔离
+
+主目录内容指纹校验返回 `subject_coverage_incomplete`。实际 `capture_subject` 的限制为 `.artifacts/public-ab-20261213/quix/` 和 `.artifacts/v2/{accept,check,eval,model}/` 的 `unexpanded_directory_inputs`；诊断原文保存在主目录 `.agentic-framework/review/2062/subject-main-diagnostic.json`。本任务不修改这些既有目录，不放宽输入覆盖或排除配置。
+
+最终审核和交付门改在同一 Git 仓库的干净集成 Worktree 执行，绑定相同固定基线 `1141da1` 与最终提交内容。主目录中新出现的无关未跟踪文件 `docs/pstack自学指南.md` 不纳入本任务提交，亦不删除或改写。不把隔离 Worktree 的交付检查表述为主目录指纹校验通过。

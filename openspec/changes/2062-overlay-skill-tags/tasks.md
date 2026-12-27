@@ -45,8 +45,10 @@ Task 1：Overlay tag 查询与 Workflow 加载闭环 → 主编排方集成验�
 
 ## 任务列表
 
-### 任务 1：[ ] Overlay tag 查询与加载闭环
-- 状态：未开始
+### 任务 1：[x] Overlay tag 查询与加载闭环
+- 状态：完成
+- attempts：0
+- control_stage：completed
 - 文件：变更影响概览中列出的全部实现、测试、规范与使用文档。
 - depends_on: []
 - review_profile: standard
@@ -61,18 +63,18 @@ Task 1：Overlay tag 查询与 Workflow 加载闭环 → 主编排方集成验�
     - `openspec/specs/backend/framework/install-agentic-framework/custom/constraints.md` — 安装人工约束。
 - 实现参考: research.md §1；design.md §4.4（复用现有清单快照、只读查询、链接检查和 Overlay 生命周期测试）。
 - verification:
-    - [ ] `py -3 -m pytest scripts/test_install_agentic_framework.py scripts/test_profile_contracts.py -q` 返回 0。
-    - [ ] `py -3 scripts/lint_skill_graph.py` 返回 0。
-    - [ ] `git diff --check` 返回 0；既有无关差异不修改。
-    - [ ] 隔离 CLI 验证任一匹配、无匹配、旧状态迁移／卸载、非法组合与目标／Registry 只读性，中文路径兼容 CP936 宿主。
+    - [x] `py -3 -m pytest scripts/test_install_agentic_framework.py scripts/test_profile_contracts.py -q` 返回 0。
+    - [x] `py -3 scripts/lint_skill_graph.py` 返回 0。
+    - [x] `git diff --check` 返回 0；既有无关差异不修改。
+    - [x] 隔离 CLI 验证任一匹配、无匹配、旧状态迁移／卸载、非法组合与目标／Registry 只读性，中文路径兼容 CP936 宿主。
 - artifacts:
     - `scripts/install_agentic_framework.py` 及两份测试。
     - design.md §4.4 列出的 Workflow、README 和长期知识。
     - `delivery.md`、`evidence.md`。
 - 子任务：
-    - [ ] 1.1：基于现有夹具补测试，并记录新增目标用例的先失败结果。
-    - [ ] 1.2：实现 tags、查询过滤、状态兼容和全部消费方接线。
-    - [ ] 1.3：定向回归、CLI 正反例、交付说明与知识同步。
+    - [x] 1.1：基于现有夹具补测试，并记录新增目标用例的先失败结果。
+    - [x] 1.2：实现 tags、查询过滤、状态兼容和全部消费方接线。
+    - [x] 1.3：定向回归、CLI 正反例、交付说明与知识同步。
 
 ## 文档覆盖映射
 
