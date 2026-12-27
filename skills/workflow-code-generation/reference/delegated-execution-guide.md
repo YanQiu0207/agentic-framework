@@ -7,7 +7,7 @@
 默认直接进入 Native Delivery，不运行路由。只有存在显式 Runtime 需求时，主编排方才在业务副作用前运行：
 
 ```bash
-python scripts/workflow_control.py <tasks.md> route --review-profile <最高档位> --execution-mode runtime
+python3 scripts/workflow_control.py <tasks.md> route --review-profile <最高档位> --execution-mode runtime
 ```
 
 显式需求按实际情况传 `--execution-mode runtime`、项目硬性审计要求 `--audit-required`（来源由编排方说明）或跨宿主验证 `--cross-host-capability-verification`；`--parallel-worktree-write` 与 `--long-task-recovery` 只表示执行需求，不触发路由。输出如下：
@@ -39,8 +39,8 @@ Verify 是否执行统一按主 Skill 步骤 1.5；下文 Verify 报告及完整
 4. 存在可并行分支、非线性依赖图或中断恢复需求时，运行：
 
     ```bash
-    python scripts/workflow_control.py <tasks.md> waves
-    python scripts/workflow_control.py <tasks.md> dispatchable
+    python3 scripts/workflow_control.py <tasks.md> waves
+    python3 scripts/workflow_control.py <tasks.md> dispatchable
     ```
 
     `waves` 只表示依赖顺序。按第 6 步把当前一波中 `dispatchable` 返回的任务 ID 富化为 task 对象，再传入 Workflow 工具的 `args.waves`。启用预算时，串行和并行都按下节逐项确认后再派发。
@@ -60,7 +60,7 @@ Verify 是否执行统一按主 Skill 步骤 1.5；下文 Verify 报告及完整
 ```
 
 - 主编排方统一使用集成工作区的同一份 `tasks.md`。每个新 Task 先执行 `event <id> start --write`，成功后才启动 Agent。`dispatchable` 和 `recover` 不占名额，写入时在锁内复核。「进行中」占用名额，含待合并任务；同一 Task 重试沿用原名额。
-- 截止时间用 Unix 秒，恢复不重置。仅宿主能汇总所有 Agent 的实际费用时才设费用上限；每次查询、恢复或申请派发都在子命令前传同币种累计费用（单位为分），如 `python scripts/workflow_control.py <tasks.md> --spent-cents 123 event 2 start --write`。缺少读数时拒绝派发。
+- 截止时间用 Unix 秒，恢复不重置。仅宿主能汇总所有 Agent 的实际费用时才设费用上限；每次查询、恢复或申请派发都在子命令前传同币种累计费用（单位为分），如 `python3 scripts/workflow_control.py <tasks.md> --spent-cents 123 event 2 start --write`。缺少读数时拒绝派发。
 - 待批任务获批后用 `event <id> approval_granted --write`，自动重试用 `event <id> failure --reason "<失败证据>" --write`。仅返回 `resume` 或 `retry` 时继续。第二次及以后失败若原因为空或与上次完全相同，转「需人工」；换措辞不算新证据。
 - 名额已满就等现有任务释放；时间或费用耗尽时停止新派发，保留现场和未写入的失败证据，获准调整预算后重放被拒绝的事件。不要循环重试或绕过审批。此限制仅覆盖上述 CLI 派发入口，不中止在运行的工具，不预留费用，也不约束绕过入口的宿主调用。
 
@@ -118,7 +118,7 @@ SVN Task 失败时停止该工作副本的所有后续写入任务（包括无�
 恢复按事实进行，本身不是 Runtime 启用条件，不初始化 Run。先收集已合并 Task ID，再运行：
 
 ```bash
-python scripts/workflow_control.py <tasks.md> recover --merged <task-id...>
+python3 scripts/workflow_control.py <tasks.md> recover --merged <task-id...>
 ```
 
 恢复是只读操作：核对 tasks 状态、worktree、Git 合并事实和机器验证记录，不创建 Run、不补历史、不执行 update/commit；SVN 工作副本按串行写入恢复。不能证明是否完成的步骤按「需核对」处理——以实际产物、验证报告与集成内容为准，不依赖对话中的完成声明。若已有首轮 Review，只允许继续其定向 re-review，禁止重启首轮；上游范围改变时建立新 Review 主体并保留旧报告。

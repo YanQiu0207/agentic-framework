@@ -20,6 +20,8 @@
 
 调用 `codebase-researcher` subagent 进行调研（可并行启动多个），自行判断需要调研哪些方面。
 
+在 Codex 中按 [Codex 只读派发](../../workflow-code-review/reference/codex-readonly.md) 运行每个调研进程。
+
 **本步骤需要获取的信息**：
 1. **修改面**：哪些函数/类/接口需要变更
 2. **依赖面**：哪些调用方会受影响
@@ -318,7 +320,7 @@ Task 3 (描述)  ← 被 Task 6, 7 依赖
 
 | # | 检查项 | 判定标准 |
 |---|--------|---------|
-| 1 | **依赖 DAG 无环 + 无并行冲突 + 必填字段齐全** | 跑 `python <本 skill 目录>/scripts/lint_task_deps.py <tasks.md>` 机器校验：无 dangling 依赖、无环、无「改同一文件却无依赖关系」的并行冲突，且每个任务的必填字段（depends_on / review_profile / context_files / verification / artifacts / 状态）齐全合法；`文档映射` 由硬性规则 3 人工核对 |
+| 1 | **依赖 DAG 无环 + 无并行冲突 + 必填字段齐全** | 跑 `python3 <本 skill 目录>/scripts/lint_task_deps.py <tasks.md>` 机器校验：无 dangling 依赖、无环、无「改同一文件却无依赖关系」的并行冲突，且每个任务的必填字段（depends_on / review_profile / context_files / verification / artifacts / 状态）齐全合法；`文档映射` 由硬性规则 3 人工核对 |
 | 2 | **每个任务编译可通过** | 逐个检查每个任务引用的类型/函数是否已在前序任务或现有代码中定义/声明（含占位桩） |
 | 3 | **每个任务有 verification** | `verification` 可操作（可 grep / 可编译 / 可运行），无"确保正确"类描述；改变代码行为的任务必须以测试通过作为验收标准之一 |
 | 4 | **文档全覆盖** | 映射表无空白行 |

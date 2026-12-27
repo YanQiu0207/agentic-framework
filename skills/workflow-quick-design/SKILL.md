@@ -7,9 +7,13 @@ description: 快速设计。需求较清楚、风险低的内部工具或小型�
 
 # 快速设计
 
+框架脚本使用 Python 3。Windows 将示例中的 `python3` 换成 `py -3`，项目已有的验证命令保持原样。
+
 核心业务新功能、多团队接口、架构变更、需正式签核或命中 `workflow-code-generation` 步骤 1 的 Quick 升级条件时，停止快速路径。标准版需求不完整先转 `workflow-requirements-clarification`，完整后转 `workflow-system-design`。
 
 所有路径先加载 [project-knowledge](../project-knowledge/SKILL.md)，按 §3.1～§3.2 从 `openspec/index.md` 定向读取知识，按 §3.5 输出回执并在设计中说明采用依据。新系统也要检查入口，缺失时如实报告。
+
+提出方案前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现) 核对目标模块的适用约束。
 
 ## 工作流程
 
@@ -22,6 +26,8 @@ description: 快速设计。需求较清楚、风险低的内部工具或小型�
 ### Step 2：调研已有系统
 
 新系统跳过代码调研。扩展已有系统时，查相关长期 Specs、历史 Change 和 Issues；仅在接线且需要通用方法时查公共库 `domains/`。自行用代码、Schema、配置、测试或运行证据核实模块、接口、依赖和技术约束；有冲突列出双方证据与不确定性。向用户简报调研结论。
+
+扩展现有流程时，若直接改法会重复业务判断，比较先整理现有结构再实现的方案。说明哪部分必须一起变化、哪部分应独立保留。
 
 ### Step 3：同时提出方案与任务概要
 
@@ -37,7 +43,7 @@ description: 快速设计。需求较清楚、风险低的内部工具或小型�
 
 ### Step 5：写入 Quick Draft
 
-复用已确认的快速设计 Change。新建时按批准目标生成唯一的小写 kebab-case 名称，含义不清先确认。运行 `python <agent-config-dir>/scripts/suggest_ticket_number.py openspec/changes/archive`，展示推荐值并等待用户确认纯数字工单号。
+复用已确认的快速设计 Change。新建时按批准目标生成唯一的小写 kebab-case 名称，含义不清先确认。运行 `python3 <agent-config-dir>/scripts/suggest_ticket_number.py openspec/changes/archive`，展示推荐值并等待用户确认纯数字工单号。
 
 按 [Quick Draft 模板](reference/quick-proposal-template.md) 将已确认内容写入 `openspec/changes/<ticket>-<change-name>/proposal.md`，告知路径。旧 `docs/design-docs/` 仅迁移时读取。保留 `Quick Draft` 状态，写明「问题」「目标」「整体方案」「验收标准」及知识影响，省略空的可选章节。
 

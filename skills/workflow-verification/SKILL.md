@@ -7,6 +7,8 @@ description: 用户明确要求 Verify 时运行机器验证；默认不启用�
 
 # 机器验证
 
+框架脚本使用 Python 3。Windows 将示例中的 `python3` 换成 `py -3`，项目已有的验证命令保持原样。
+
 ## 开发反馈与正式验证
 
 - **默认不启用 Verify，保留定向检查**。按验收条件运行已有测试或命令，记录命令、退出码和关键输出。行为变更或新增验收方法按[真实入口验证](reference/behavior-proof.md)取证。失败就修复或报阻塞；无法观测的行为不宣称通过。定向结果不得生成、覆盖或冒充 Verify 报告。
@@ -26,9 +28,9 @@ description: 用户明确要求 Verify 时运行机器验证；默认不启用�
 
 ```bash
 # 改动前
-python <skill-dir>/scripts/verify.py --save-baseline .agentic-framework/verify/baseline.json
+python3 <skill-dir>/scripts/verify.py --save-baseline .agentic-framework/verify/baseline.json
 # 改动后
-python <skill-dir>/scripts/verify.py --baseline <repo-root>/.agentic-framework/verify/baseline.json --diff-base <base_sha>
+python3 <skill-dir>/scripts/verify.py --baseline <repo-root>/.agentic-framework/verify/baseline.json --diff-base <base_sha>
 ```
 
 - **Native Delivery 与 Fast-Path 兼容别名**：不传 `--run-dir`，各工作区独立写 `.agentic-framework/verify/report.json`（`schema_version: 2`、`subject_id`）。检查前后核对同一内容主体；输入变化或覆盖不完整不能 PASS。v1 独立报告不能作为新完成证据。`check_delivery.py` 重算当前主体（Git 用 `--subject-base`，SVN 用工作副本根 revision），须与 integration Review 和 Verify 一致。不得声明 Runtime 证据。

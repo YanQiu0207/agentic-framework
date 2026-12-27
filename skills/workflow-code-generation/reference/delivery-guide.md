@@ -39,7 +39,7 @@ Git 下 Native 交付门（含轻量兼容路径）追加 `--subject-base <base_
    结论为 `NEEDS_CHANGES`（存在 keep 的 P0 / P1）→ 自行修复、运行相关定向测试，启用 Verify 时再重跑完整验证，再按 `mode: re-review` 定向复核，最多 10 轮；禁止启动第二次全量首审。
 6. **交付前沉淀检查**：见下方[「交付前沉淀检查」](#交付前沉淀检查)（强制，Fast-Path 不豁免）。
 7. **提交**：将本次改动提交本地 git（push / `svn commit` 由用户决定）；用户明确要求不提交时，在交付报告标注「未提交待用户处理」。
-8. **交付门（机器判定）**：Fast-Path 兼容别名免传 spec / tasks 与 `--run-dir`，但必须传由审查流程生成的 lightweight integration Review 与长期知识影响结论：除已获授权的既有领域知识澄清按 [project-knowledge](../../project-knowledge/SKILL.md) §7.1、§9 处理外，有长期影响须转入 Change 流程；兼容参数 `--knowledge-impact hit` 不代替同步。无长期影响时运行 `python <本 skill 目录>/scripts/check_delivery.py --review-report <review-report.json> --knowledge-impact none --knowledge-impact-reason "<具体理由>"`。
+8. **交付门（机器判定）**：Fast-Path 兼容别名免传 spec / tasks 与 `--run-dir`，但必须传由审查流程生成的 lightweight integration Review 与长期知识影响结论：除已获授权的既有领域知识澄清按 [project-knowledge](../../project-knowledge/SKILL.md) §7.1、§9 处理外，有长期影响须转入 Change 流程；兼容参数 `--knowledge-impact hit` 不代替同步。无长期影响时运行 `python3 <本 skill 目录>/scripts/check_delivery.py --review-report <review-report.json> --knowledge-impact none --knowledge-impact-reason "<具体理由>"`。
 
    门禁校验 `scope: integration` 的 lightweight Review（P0／P1 = 0）、工作区干净与知识影响结论。启用 Verify 时追加 `--require-verify --verify-report <report.json>`，校验真实报告后才可输出兼容裁决 `fast-path-pass`；未启用时输出跳过状态，不伪造 Verify 或 Trust Gate PASS。
 
@@ -69,7 +69,7 @@ Git 下 Native 交付门（含轻量兼容路径）追加 `--subject-base <base_
 
    存在 keep 的 P0 / P1 时派 fix agent 修复、运行相关定向测试，启用 Verify 时再重跑完整验证，再按 `mode: re-review` 只复核 finding 和修复 diff；最多 10 轮，禁止启动第二次全量首审。
 5. **交付前沉淀检查**：见下方[「交付前沉淀检查」](#交付前沉淀检查)，执行统一知识影响检查，并逐条核销步骤 3 / Phase 1 预留的「intent 沉淀」任务。命中长期知识影响时记录目标 `openspec/specs/` 或 `openspec/issues/` 及同步状态；Fast-Path 未创建 Change 时必须说明无长期知识影响的理由。
-6. **知识同步与归档**：加载 `project-knowledge`，对照实际 Diff 和验证证据完成 Delta、索引、Issues 与冲突检查；知识同步任务未完成时禁止归档。**归档移动前必须先跑 `python <本 skill 目录>/scripts/lint_task_deps.py <tasks.md 路径> --state-consistency`**：`tasks.md` 的任务头复选框、`- 状态：` 字段与验收标准／子任务复选框必须同向。
+6. **知识同步与归档**：加载 `project-knowledge`，对照实际 Diff 和验证证据完成 Delta、索引、Issues 与冲突检查；知识同步任务未完成时禁止归档。**归档移动前必须先跑 `python3 <本 skill 目录>/scripts/lint_task_deps.py <tasks.md 路径> --state-consistency`**：`tasks.md` 的任务头复选框、`- 状态：` 字段与验收标准／子任务复选框必须同向。
 
    `状态：完成` 的任务，任务头须标 `[x]` 且验收项与子任务全部勾选——复选框由执行方按**真实完成情况**勾选，不得为过门而批量勾选；未达成的验收项应改状态为 `需人工` / `阻塞` 并附原因。
 
@@ -77,11 +77,11 @@ Git 下 Native 交付门（含轻量兼容路径）追加 `--subject-base <base_
 
    通过后把 `proposal.md` 头部 `状态` 改为 `Archived`，并将整个 Change 移到 `openspec/changes/archive/<ticket>-YYYY-MM-DD-<change-name>/`。
 7. **提交归档产物**：将工作区本次残留的全部改动（fix 修复、spec / tasks / ADR / issues 等文档）提交本地 git，提交信息关联 feature，交付时工作区必须干净；push / `svn commit` 仍由用户决定。
-8. **交付门（机器判定）**：`runtime-run` 对归档后的路径运行 `python <本 skill 目录>/scripts/check_delivery.py --run-dir <run-dir> --tasks <archived-tasks.md> --spec <archived-proposal.md> --review-report <run-dir>/artifacts/review-run.json --knowledge-impact hit|none`；`none` 时追加 `--knowledge-impact-reason "<具体理由>"`。
+8. **交付门（机器判定）**：`runtime-run` 对归档后的路径运行 `python3 <本 skill 目录>/scripts/check_delivery.py --run-dir <run-dir> --tasks <archived-tasks.md> --spec <archived-proposal.md> --review-report <run-dir>/artifacts/review-run.json --knowledge-impact hit|none`；`none` 时追加 `--knowledge-impact-reason "<具体理由>"`。
 
    门禁校验任务终态（含状态字段与复选框一致性）、Review、归档、Git 状态与知识影响结论；启用 Verify 时追加 `--require-verify`，再校验完整 Manifest、Journal、Harness 与 Trust Gate。未启用时不因缺少 Verify 停止，也不生成完整 Trust Gate PASS。
 
-   `native-delivery` 运行 `python <本 skill 目录>/scripts/check_delivery.py --native-delivery --native-delivery-verdict <repo>/.agentic-framework/native-delivery/verdict.json --tasks <archived-tasks.md> --spec <archived-proposal.md> --review-report <review-report.json> --knowledge-impact hit|none`；`none` 时追加 `--knowledge-impact-reason "<具体理由>"`。
+   `native-delivery` 运行 `python3 <本 skill 目录>/scripts/check_delivery.py --native-delivery --native-delivery-verdict <repo>/.agentic-framework/native-delivery/verdict.json --tasks <archived-tasks.md> --spec <archived-proposal.md> --review-report <review-report.json> --knowledge-impact hit|none`；`none` 时追加 `--knowledge-impact-reason "<具体理由>"`。
 
    该门校验 Native v2 集成 Review、当前主体和 strict 独立性声明。启用 Verify 时追加 `--require-verify --verify-report <verify-report.json>`，校验同一 `subject_id` 后生成有界 Verdict；未启用时不生成依赖 Verify 的 Verdict，如实报告跳过。不得声明 Trust Gate 或 Harness 能力。交付报告只能逐字引用 `check_delivery.py` 成功执行的原始 stdout，不得概括为「交付门 PASS」。缺归档路径、干净 Git 状态、有效 Review 或已启用的 Verify 产物，或命令非 0 时，只报缺失项或失败输出。
 

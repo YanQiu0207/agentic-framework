@@ -88,8 +88,10 @@ def check_tasks(text: str) -> list[str]:
 def check_spec(text: str) -> list[str]:
     """spec 状态必须为 Archived。"""
     status = lint_spec.parse_status(text)
+    if status is None:
+        return ["文档头部的 `**状态**:` 字段缺失、为空或重复，无法确认 Archived"]
     if status != "Archived":
-        return [f"spec 状态为 `{status or '缺失'}`，交付前应改为 Archived"]
+        return [f"spec 状态为 `{status}`，交付前应改为 Archived"]
     return []
 
 
@@ -326,7 +328,7 @@ def check_native_delivery_verdict_path(
         ]
 
     try:
-        vcs = workspace_residue.detect_vcs(repo)
+        vcs = workspace_residue.detect_vcs(repo, VCS_BACKEND)
     except workspace_residue.WorkspaceResidueError as error:
         return [f"无法判定 Native Delivery 产物的 VCS：{error}"]
     if vcs == "svn":
@@ -467,7 +469,7 @@ def _current_subject(repo: Path, base: str) -> tuple[dict | None, list[str]]:
     --subject-base 在 SVN 下不参与。
     """
     try:
-        facts = vcs.inspect_workspace(repo)
+        facts = vcs.inspect_workspace(repo, VCS_BACKEND)
     except vcs.VcsError as error:
         return None, [
             "无法判定交付工作区后端（"
@@ -602,6 +604,21 @@ def write_native_delivery_verdict(path: Path, verdict: dict) -> None:
         raise
 
 
+# Git+SVN dual working copies: delivery defaults to Git unless --vcs-backend says otherwise.
+VCS_BACKEND: str | None = None
+
+
+def _resolve_backend(repo: Path, explicit: str | None) -> str | None:
+    if explicit:
+        return explicit
+    try:
+        vcs.inspect_workspace(repo)
+    except vcs.VcsError as error:
+        if error.code == "ambiguous_backend":
+            return "git"
+    return None
+
+
 def main(argv: list[str]) -> int:
     """Run the delivery gate and report per-check results."""
     if hasattr(sys.stdout, "reconfigure"):
@@ -610,6 +627,7 @@ def main(argv: list[str]) -> int:
         )  # Windows 控制台默认非 UTF-8，避免中文乱码
 
     parser = argparse.ArgumentParser(description="交付前确定性门禁")
+    parser.add_argument("--vcs-backend", choices=("git", "svn"), help="Git 与 SVN 并存时的交付后端，默认 git")
     parser.add_argument("--tasks", type=Path, help="tasks.md 路径（标准流程必传）")
     parser.add_argument("--spec", type=Path, help="spec.md 路径（标准流程必传）")
     parser.add_argument(
@@ -683,6 +701,8 @@ def main(argv: list[str]) -> int:
         help="重算当前内容主体的固定基准；须与 Verify 运行时的 --diff-base 一致",
     )
     args = parser.parse_args(argv)
+    global VCS_BACKEND
+    VCS_BACKEND = _resolve_backend(args.repo, args.vcs_backend)
     args.require_verify = args.require_verify or args.verify_report is not None
     if args.verify_report is None:
         args.verify_report = Path(".agentic-framework/verify/report.json")
@@ -837,7 +857,7 @@ def main(argv: list[str]) -> int:
         success = "PASS   本次交付范围干净，预存残留未变化"
     else:
         try:
-            delivery_backend = workspace_residue.detect_vcs(args.repo)
+            delivery_backend = workspace_residue.detect_vcs(args.repo, VCS_BACKEND)
         except workspace_residue.WorkspaceResidueError as error:
             delivery_backend = None
             found = [f"无法判定交付工作区后端：{error}"]
@@ -1205,7 +1225,7 @@ def main(argv: list[str]) -> int:
                         " --knowledge-impact-reason（说明更新了哪条知识）"
                     )
                 try:
-                    backend = workspace_residue.detect_vcs(args.repo)
+                    backend = workspace_residue.detect_vcs(args.repo, VCS_BACKEND)
                 except workspace_residue.WorkspaceResidueError as error:
                     raise native_delivery.NativeDeliveryError(
                         f"无法判定交付后端：{error}"

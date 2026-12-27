@@ -7,7 +7,7 @@
 - **proposal.md（标准）**：`--phase design` 要求 1~3 章、`--phase code`
   要求 1~3 章存在且有实质内容；不适用的章节必须显式标 `N/A`。
   （第 4 章起是知识影响与参考资料，不在此校验范围。）
-- **design.md**：用 `--phase design-code` 要求 4~9 章存在且有实质内容
+- **design.md**：用 `--phase design-check` 检查完整性，编码前用 `--phase design-code` 另查 Approved。两者均要求 4~9 章存在且有实质内容
   （design 沿用旧 spec 全局章节号 4~9）；§4.4 改动清单至少一行，
   每行写文件和参照实现（无同类实现时写「无，已查 …」）。
 - **Quick Draft**：要求 问题 / 目标 / 整体方案 / 验收标准 四节有实质内容。
@@ -40,7 +40,7 @@ QUICK_TEMPLATE = (
 )
 
 STATUSES = {"Draft", "In Review", "Approved", "Archived", "Quick Draft"}
-STATUS_RE = re.compile(r"^\*\*状态\*\*\s*[:：]\s*(.+?)\s*$", re.MULTILINE)
+STATUS_RE = re.compile(r"\*\*状态\*\*[ \t]*[:：][ \t]*(.*)")
 CHAPTER_RE = re.compile(r"^##\s*(\d+)(?:[.、]|\s)\s*(.*)$")
 SUBSECTION_RE = re.compile(r"^###\s+(.+?)\s*$")
 HEADING_RE = re.compile(r"^#{1,6}\s")
@@ -51,11 +51,12 @@ PLACEHOLDER_RE = re.compile(r"^(?:todo|tbd|xxx|待补充|待填写|待定)$", re
 CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
 BLANK_CELLS = {"", "-", "—", "n/a", "na", "暂无"}
 
+DESIGN_PHASES = ("design-check", "design-code")
 PHASE_CHAPTERS = {
     "design": (1, 2, 3),
     "code": (1, 2, 3),
     # design.md 沿用旧 spec 全局章节号（4~9），与 proposal 的 1~5 不重叠
-    "design-code": (4, 5, 6, 7, 8, 9),
+    **dict.fromkeys(DESIGN_PHASES, (4, 5, 6, 7, 8, 9)),
 }
 QUICK_SECTIONS = ("问题", "目标", "整体方案", "验收标准")
 
@@ -66,9 +67,19 @@ def read(path: Path) -> str:
 
 
 def parse_status(text: str) -> str | None:
-    """取 `**状态**: <值>` 的值，找不到返回 None。"""
-    match = STATUS_RE.search(text)
-    return match.group(1).strip() if match else None
+    """只认文档开头标题和元数据中的唯一状态行。"""
+    status = None
+    for line in COMMENT_RE.sub("\n", text.lstrip("\ufeff")).splitlines():
+        if not line.strip() or line.startswith("# "):
+            continue
+        if not line.startswith("**"):
+            break
+        match = STATUS_RE.fullmatch(line)
+        if match:
+            if status is not None:
+                return None
+            status = match.group(1).strip()
+    return status or None
 
 
 def chapter_bodies(text: str) -> dict[int, str]:
@@ -233,12 +244,16 @@ def lint(text: str, phase: str, template_text: str | None) -> list[str]:
 
     status = parse_status(text)
     if status is None:
-        errors.append("缺少 `**状态**:` 字段")
+        errors.append("文档头部的 `**状态**:` 字段缺失、为空或重复")
     elif status not in STATUSES:
         hint = "（未从模板占位中选定单一状态）" if "/" in status else ""
         errors.append(f"状态 `{status}` 不合法{hint}，合法值：{' / '.join(sorted(STATUSES))}")
+    elif phase == "design-code" and status != "Approved":
+        errors.append(f"正式设计进入编码前必须为 Approved，当前为 {status}")
+    elif phase == "design-check" and status == "Quick Draft":
+        errors.append("Quick Draft 仅适用于 proposal.md")
 
-    if status == "Quick Draft":
+    if status == "Quick Draft" and phase not in DESIGN_PHASES:
         sections = quick_section_bodies(text)
         for name in QUICK_SECTIONS:
             if name not in sections:
@@ -256,7 +271,7 @@ def lint(text: str, phase: str, template_text: str | None) -> list[str]:
                 f"第 {number} 章仅有模板占位，未填写实质内容（不适用请显式标 N/A）"
             )
     if (
-        phase == "design-code"
+        phase in DESIGN_PHASES
         and 4 in chapters
         and has_substance(chapters[4], template)
     ):
@@ -273,9 +288,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("spec_md", type=Path, help="proposal.md / design.md 路径")
     parser.add_argument(
         "--phase",
-        choices=("design", "code", "design-code"),
+        choices=tuple(PHASE_CHAPTERS),
         default="code",
-        help="design / code：proposal.md 查 1~3 章；design-code：design.md 查 4~9 章。Quick Draft 忽略此项。",
+        help="design / code：proposal.md 查 1~3 章；design-check：设计完整性；design-code：设计完整性和 Approved 状态。",
     )
     parser.add_argument(
         "--template",
@@ -293,10 +308,10 @@ def main(argv: list[str]) -> int:
     warnings: list[str] = []
     template_path = args.template
     if template_path is None:
-        if status == "Quick Draft":
-            template_path = QUICK_TEMPLATE
-        elif args.phase == "design-code":
+        if args.phase in DESIGN_PHASES:
             template_path = DESIGN_TEMPLATE
+        elif status == "Quick Draft":
+            template_path = QUICK_TEMPLATE
         else:
             template_path = STANDARD_TEMPLATE
     template_text: str | None = None

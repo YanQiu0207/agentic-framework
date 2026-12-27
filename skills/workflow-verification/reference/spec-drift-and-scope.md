@@ -16,7 +16,7 @@
 - 改了代码文件，且无法证明相关活跃 Change（`proposal.md` / `design.md` / `ui-spec.md` / `tasks.md` / `specs/` 下 Delta）或长期 `openspec/specs/`、`openspec/issues/`、ADR 已按知识影响更新 → FAIL。
 - 相关性只做机械判定：规格类文件（含 ADR）正文出现改动代码路径；判不出相关时必须传 `--spec-drift-reason "<原因>"`。旧 `docs/design-docs/` 只作为迁移输入，不作为新改动的规格写入目标。
 - 标准 / 下放流程（Git 模式）必须在 Phase 0 记录 `base_sha`，后续验证显式传 `--diff-base <base_sha>`；禁止在已提交 / 已合并后的 clean 工作区裸用默认 `HEAD` 作为基准。SVN 模式无此要求，spec drift 直接读工作副本本地改动。
-- 知识源新鲜度：检查 `meta.yaml` 和前后端代码派生文档开头的 `source_ref`、`source_paths`，跳过 `custom/` 下的 Markdown。Git 另查来源路径的未提交变更。运行 `python <skill-dir>/scripts/verify.py --knowledge-only` 只输出 JSON 告警数组，不执行项目命令或生成报告。告警提示复核，不判定知识失效。
+- 知识源新鲜度：检查 `meta.yaml` 和前后端代码派生文档开头的 `source_ref`、`source_paths`，跳过 `custom/` 下的 Markdown。Git 另查来源路径的未提交变更。运行 `python3 <skill-dir>/scripts/verify.py --knowledge-only` 只输出 JSON 告警数组，不执行项目命令或生成报告。告警提示复核，不判定知识失效。
 - `source_ref` 支持 `git:<sha>`（commit 存在且来源路径最后提交是其祖先）与 `svn:<rev>`（正整数，不超过工作副本根的本地 revision，且来源路径最后修订号 `<= ref rev`，需 SVN 1.9+ 的 `--show-item`）。SVN 仅核对本地新鲜度，无法本地确认时告警，不查询或证明远程 revision 存在；其余前缀报「不可解析」。
 - 报告写入 `.agentic-framework/verify/report.json` 的 `spec_drift` 字段，交付报告必须引用。
 
@@ -36,7 +36,7 @@
 示例：
 
 ```bash
-python <skill-dir>/scripts/verify.py \
+python3 <skill-dir>/scripts/verify.py \
   --spec-drift-reason "仅修复脚本输出编码，不改变需求、任务拆解或架构决策"
 ```
 

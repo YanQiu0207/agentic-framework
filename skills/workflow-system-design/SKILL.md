@@ -7,10 +7,13 @@ description: 系统设计。proposal.md 需求完整、需要建立或完善 des
 
 # 系统设计
 
+框架脚本使用 Python 3。Windows 将示例中的 `python3` 换成 `py -3`，项目已有的验证命令保持原样。
+
 ## 前置条件
 
-- 检查标准版 `proposal.md` 的背景、目标、需求和验收标准，运行 `python <workflow-code-generation 目录>/scripts/lint_spec.py <proposal.md> --phase design`。文件缺失、内容不完整或退出码非 0 时停止，转 `workflow-requirements-clarification`。
+- 检查标准版 `proposal.md` 的背景、目标、需求和验收标准，运行 `python3 <workflow-code-generation 目录>/scripts/lint_spec.py <proposal.md> --phase design`。文件缺失、内容不完整或退出码非 0 时停止，转 `workflow-requirements-clarification`。
 - 设计前加载 [project-knowledge](../project-knowledge/SKILL.md)，按 §3.1～§3.2 定向读取知识，按 §3.5 输出回执并在设计中说明采用依据。涉及领域语义时按 §3.4 读共享模型；需要改变模型时加载 `bp-domain-modeling`，按知识合同记录。
+- 确定方案前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现) 核对目标模块的适用约束。
 
 ## 交付物
 
@@ -18,7 +21,7 @@ description: 系统设计。proposal.md 需求完整、需要建立或完善 des
 
 让用户约 10 分钟内读完 §4.1～§4.3 和 §5 并判断方案。概览、关键决定与对外行为三节合计不长于 `proposal.md`；§4.4 面向实现者，按模板写全，不限篇幅。§6～§9 分别写风险、验证、发布运维和设计来源。不适用的节写 `N/A - 本需求不适用` 并说明原因。
 
-涉及外部行为时，§7 按[功能验证地图](../project-knowledge/reference/verification-map.md)把验收条件对应到真实入口、隔离前提和可观察结果，区分计划与实测。
+涉及外部行为时，§7 按[功能验证地图](../project-knowledge/reference/verification-map.md)把验收条件对应到真实入口、隔离前提和可观察结果，写清从哪个入口执行什么操作、看到什么结果就算通过，区分计划与实测。
 
 ## 底线
 
@@ -32,12 +35,14 @@ description: 系统设计。proposal.md 需求完整、需要建立或完善 des
 8. **推荐不等于批准**：同样检查用户方案的风险。完成第 11 条适用的评审后，将方案和 §5 待决项交用户确认。实现与测试只复用已批准的范围；契约冲突或范围变化时重新确认受影响的决定。
 9. **批准后定稿**：更新 §5 状态，删除「推荐」「待确认」等候选措辞，头部 `状态` 改为 `Approved`。
 10. **深模块检查**：新增、拆分、合并模块，改变职责或调用方可见接口时，先读 [深模块指南](../bp-component-design/reference/deep-modules.md)，按「设计讨论的记录」写 §4.4，按「选择测试接点」写 §7。只改内部实现时，§4.4 仍须写「深模块检查：不适用，<理由>」。
-11. **高风险设计先评审**：命中 [workflow-code-review](../workflow-code-review/SKILL.md) 的 `strict` 高风险条件或用户要求设计评审时，批准前调用 [workflow-design-review](../workflow-design-review/SKILL.md)，将 `summary.md` 结论和处理建议随方案交用户。否则不调用。
+11. **高风险设计先评审**：命中 [workflow-code-review](../workflow-code-review/SKILL.md) 的 `strict` 高风险条件或用户要求设计评审时，批准前调用 [workflow-design-review](../workflow-design-review/SKILL.md)，将 `summary.md` 结论和处理建议随方案交用户。必需评审未完成时不得标为 `Approved` 或交接编码。未命中上述条件时不调用。
+
+涉及复用取舍时，在现有方案中用实际调用场景说明共同规则及差异。检查其中一路单独变化时会影响哪些调用方，尤其核对新增开关对其他路径的副作用。
 
 按需参考：`bp-architecture-design`（整体结构）、`bp-component-design`（组件）、`bp-distributed-systems`（网络、一致性与故障恢复）、`bp-performance-optimization`（性能）、`workflow-test-generation`（测试计划）。
 
 ## 定稿与交接
 
-批准定稿后运行 `python <workflow-code-generation 目录>/scripts/lint_spec.py <design.md> --phase design-code`，包括 §4.4 文件与参照实现列。退出码非 0 时补齐后重跑，通过才宣布完成。
+批准定稿后运行 `python3 <workflow-code-generation 目录>/scripts/lint_spec.py <design.md> --phase design-code`，包括 §4.4 文件与参照实现列。退出码非 0 时补齐后重跑，通过才宣布完成。
 
 `proposal.md` 或 `design.md` 涉及前端 UI（新页面、组件、用户操作路径或 `.tsx` 产物）时，编码前先调用 `workflow-frontend-design` 生成 `ui-spec.md`，再回到本流程。按用户请求交接编码、先写测试或修订设计。

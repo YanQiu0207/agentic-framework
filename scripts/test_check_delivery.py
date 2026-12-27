@@ -369,6 +369,12 @@ class CheckDeliveryTest(unittest.TestCase):
 
     def test_spec_must_be_archived(self) -> None:
         self.assertEqual([], check_delivery.check_spec("**状态**: Archived\n"))
+        for text in (
+            "<!--\n**状态**: Archived\n-->\n**状态**: Draft",
+            "**状态**: Archived\n**状态**: Draft",
+            "```md\n**状态**: Archived\n```",
+        ):
+            self.assertTrue(check_delivery.check_spec(text))
         errors = check_delivery.check_spec("**状态**: Approved\n")
         self.assertTrue(any("Archived" in e for e in errors))
 

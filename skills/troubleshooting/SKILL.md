@@ -7,6 +7,8 @@ description: 定位编译、运行、测试、流水线或现网故障。根因�
 
 # 故障排查
 
+在 Codex 中，调用 `codebase-researcher` 时按 [Codex 只读派发](../workflow-code-review/reference/codex-readonly.md) 执行。
+
 ## 取证
 
 1. 加载 [project-knowledge](../project-knowledge/SKILL.md)，按 §3.1～§3.2 查项目 Issues、相关 `custom/pitfalls.md`，按 §3.5 输出读取回执。项目未命中且属于语言、框架、工具、网络或系统问题时再查公共 Issues。历史记录只提供线索，冲突时列双方证据。

@@ -7,15 +7,27 @@ description: 代码修改的统一入口；新增功能、修复、优化或重�
 
 # 代码生成
 
+框架脚本使用 Python 3。Windows 将示例中的 `python3` 换成 `py -3`，项目已有的验证命令保持原样。
+
 所有路径（含轻量任务）实现前先按 [project-knowledge](../project-knowledge/SKILL.md) §3.1～§3.2 从 `openspec/index.md` 定向读取相关模块的 `custom/` 约束和踩坑，按 §3.5 输出回执并在交付时说明采用依据。用代码核实现状；有冲突时报告双方证据，不静默改写。
 
 ## 步骤 1：评估范围与执行路径
 
-- 缺陷根因未知先用 `troubleshooting` 定位。需求或验收标准不清时调用 `workflow-requirements-clarification`；目标明确但文件或方案未定时调用 `workflow-quick-design`。
-- 涉及安全、权限、数据迁移、并发、分布式、性能关键路径、公共 API 或大范围重构时，从 Quick Design 升级到完整需求与系统设计。
+- 缺陷根因未知先用 `troubleshooting` 定位。需求或验收标准不清时调用 `workflow-requirements-clarification`；目标明确但文件未知时先检索源码，沿调用链定位改动范围。定位后可直接沿用已有做法时按下方条件分流。只有仍需权衡实现方案且符合快速设计条件时，才调用 `workflow-quick-design`。
+- 涉及安全、权限、数据迁移、并发、分布式、性能关键路径、公共 API 或大范围重构时，直接走完整需求与系统设计，无需先做快速设计。
 - 已有规格和任务或完成 Quick Design 时走标准流程。否则仅满足全部轻量条件时走轻量任务，其余走标准流程。前端先用 `workflow-frontend-design` 确定 `ui-spec.md`，据此实现。
 
+先按完整调用链确定合理改法，再按实际影响分流。不得为满足轻量条件绕开必要的签名调整、复制流程或添加特判。
+
 **轻量条件须全部满足**：请求已确定改法，能列出全部文件，无待定设计；局部修改，不改函数签名、模块边界或公开接口，不涉及数据、权限、并发、安全或性能关键路径。通常不超过 3 个文件；更多文件仅限同一种机械变换，且不改接口、契约、控制流或模块交互。
+
+| 规则 | 强制手段 |
+| --- | --- |
+| 局部优化的修改范围 | 人工判断。评估方案时和实现中发现需要扩大范围时，执行以下检查。 |
+
+优先复用已有数据和机制。若局部优化需要新增持久化状态、调整序列化或恢复逻辑、修改公共接口或跨模块生命周期，先比较维持现状、局部改法与扩大改动的收益、兼容成本和回归范围。结合单次成本、频率和活跃规模说明影响，区分实测与估算。收益有限或缺乏证据时，优先建议保留现状，并向用户说明遗留影响。涉及正确性或安全的问题单独评估，不因性能收益小而略过。
+
+超出已授权范围的改动先报告问题、影响和取舍，由用户决定是否纳入。继续完成范围内不受影响的工作，不重复询问已获授权的事项。
 
 ### 选择执行模式
 
@@ -23,7 +35,11 @@ description: 代码修改的统一入口；新增功能、修复、优化或重�
 
 只有显式 `--execution-mode runtime`、项目硬性审计（`--audit-required`，编排方说明来源）或跨宿主验证（`--cross-host-capability-verification`）才走标准流程的完整 Runtime Run。审计要求模糊先问所需证据。硬性要求与显式 native 冲突或 VCS 不支持时，路由报错并停止。普通 SVN Native Delivery 不额外要求高级初始化能力包；SVN 命中 Runtime 升级需求时停止，不降级。
 
-仅在需要 Runtime 时，解析已加载 Skill 的目录和文件链接，从真实路径定位受信框架根。运行 `python <trusted-framework-root>/scripts/install_agentic_framework.py --show-packs <project>`，只读 JSON 的 `enabled` 数组，不得执行目标 manifest 的 `source`。根不明、查询失败或缺包时停止并提示 `--with runtime`；通过后读 [Runtime 指南](reference/runtime-guide.md)。
+仅在需要 Runtime 时，解析已加载 Skill 的目录和文件链接，从真实路径定位受信框架根。运行 `python3 <trusted-framework-root>/scripts/install_agentic_framework.py --show-packs <project>`，只读 JSON 的 `enabled` 数组，不得执行目标 manifest 的 `source`。根不明、查询失败或缺包时停止并提示 `--with runtime`；通过后读 [Runtime 指南](reference/runtime-guide.md)。
+
+## 实现后自审（轻量与标准流程）
+
+功能跑通后、交付审核前，对照实际差异检查新增分支和抽象。追问分支对应哪条业务差异、同一决策是否散落多处、调用方能否少知道一个内部步骤。发现更简单的等价实现，在授权范围内调整并复验原有行为和新增场景。若影响扩大，按步骤 1 重新分流。
 
 ## 步骤 1.5：按用户要求启用 Verify
 
@@ -50,7 +66,7 @@ description: 代码修改的统一入口；新增功能、修复、优化或重�
 - Quick 允许省略 Design 和 Delta。用户要求跳过 spec 且符合 Quick 条件时，仍须用 `workflow-quick-design` 生成或补齐标有 `**状态**: Quick Draft` 的 `proposal.md`；禁止无 Proposal 修改中等及以上代码。
 - 涉及 `.tsx` 或 UI 页面时，通读同目录 `ui-spec.md` 并遵守视觉与布局契约；缺失立即停止，提示先运行 `/frontend-design`。
 
-编码前运行 `python <本 Skill 目录>/scripts/lint_spec.py <proposal.md> --phase code`（Quick Draft 自动检查四节）；有 `design.md` 时再运行 `python <本 Skill 目录>/scripts/lint_spec.py <design.md> --phase design-code`。非零退出按上述路由补齐，通过后才能编码。
+编码前运行 `python3 <本 Skill 目录>/scripts/lint_spec.py <proposal.md> --phase code`（Quick Draft 自动检查四节）；有 `design.md` 时再运行 `python3 <本 Skill 目录>/scripts/lint_spec.py <design.md> --phase design-code`。正式设计必须为 `Approved`。仅检查草稿或归档设计的完整性时用 `--phase design-check`，其结果不能作为编码许可。校验失败先按原因补齐内容或取得批准，禁止自行改状态放行。
 
 ### 步骤 3：确认任务和批准
 
@@ -68,6 +84,7 @@ description: 代码修改的统一入口；新增功能、修复、优化或重�
 | 场景 | 加载 |
 | --- | --- |
 | `.cc/.cpp/.h`、`.go`、`.py` | 分别用 `std-cpp`、`std-go`、`std-python` |
+| `.java` | 按 Overlay 规范发现加载项目 Java 规范；项目提供 `std-company-java` 和 `std-company-java-supplement` 时两者一并加载，不只加载通用编码技能 |
 | 热路径、性能指标或目标 | `bp-performance-optimization` |
 | CLI、部署／运维脚本、自动化命令 | `bp-cli-tool-design` |
 | 前端 `.tsx`／`.ts` | `std-react`，基础组件默认用 shadcn/ui |
@@ -79,6 +96,8 @@ description: 代码修改的统一入口；新增功能、修复、优化或重�
 
 ### 步骤 5：委派执行
 
+在 Codex 中，调研、任务审核和集成审核按 [Codex 只读派发](../workflow-code-review/reference/codex-readonly.md) 执行。实现和运行验收仍按下方流程执行。
+
 Production 按 [追加字段](reference/task_planning_guide.md#production-追加字段) 过计划门。每次合并前由编排方按任务档位发起独立 `scope: task` 审核，记录 PASS 和报告路径才可执行 `merge_success`。不得用最终集成审核代替。
 
 Tooling 派发前读 [下放执行指南](reference/delegated-execution-guide.md)。主会话只编排、串行集成，提供指令和规范的绝对路径，不代读编码规范。Runtime 在派发前完成 `init-run` 和能力检查；Native 启用 Verify 时使用带内容主体的独立 v2 验证报告。
@@ -88,7 +107,7 @@ Tooling 派发前读 [下放执行指南](reference/delegated-execution-guide.md
 - 每 Task 内嵌 `workflow-test-generation`，实现与测试同批交付，覆盖接口与核心关键路径。测试和机器检查通过才合并；owner / implementer 禁止在 task 内启动 LLM Review。
 - 失败或冲突标 `需人工`，下游标 `阻塞`。Git 独立任务继续；SVN 停止后续写入，先处理现场。进度按事实报告：读取核对为「已查看」，派发或改码为「进行中」，落地、合并并核对才算「已完成」。
 
-中断后核实已合并任务 ID，按下放执行指南运行 `python <本 Skill 目录>/scripts/workflow_control.py <tasks.md 路径> recover --merged <任务 ID...>`，按恢复计划核对 Worktree 和质量门，仍须执行步骤 6。
+中断后核实已合并任务 ID，按下放执行指南运行 `python3 <本 Skill 目录>/scripts/workflow_control.py <tasks.md 路径> recover --merged <任务 ID...>`，按恢复计划核对 Worktree 和质量门，仍须执行步骤 6。
 
 ## 步骤 6：验证与交付
 

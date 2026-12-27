@@ -1057,25 +1057,37 @@ def _restore_snapshot(
     relatives: set[str],
     backup: Path,
     snapshot: dict[str, tuple[str, str | None]],
+    cause: BaseException,
 ) -> None:
+    """Restore every entry it can; report all failures instead of stopping early."""
+    failures: list[str] = []
     for relative in sorted(relatives, key=lambda item: len(PurePosixPath(item).parts)):
         path = _safe_target(target, relative, allow_leaf_link=True)
-        if os.path.lexists(path):
-            if path.is_symlink() or path.is_file():
+        try:
+            if os.path.lexists(path) and (path.is_symlink() or path.is_file()):
                 path.unlink()
                 _prune_empty_parents(path, target)
+        except OSError as error:
+            failures.append(f"{relative}: {error}")
     for relative in sorted(snapshot, key=lambda item: len(PurePosixPath(item).parts)):
         kind, link_target = snapshot[relative]
-        destination = _safe_target(target, relative)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        if kind.endswith("_link"):
-            assert link_target is not None
-            destination.symlink_to(
-                link_target,
-                target_is_directory=kind == "directory_link",
-            )
-        else:
-            shutil.copy2(backup / PurePosixPath(relative), destination)
+        try:
+            destination = _safe_target(target, relative)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if kind.endswith("_link"):
+                assert link_target is not None
+                destination.symlink_to(
+                    link_target,
+                    target_is_directory=kind == "directory_link",
+                )
+            else:
+                shutil.copy2(backup / PurePosixPath(relative), destination)
+        except OSError as error:
+            failures.append(f"{relative}: {error}")
+    if failures:
+        raise OSError(
+            f"{cause}; rollback incomplete, could not restore: " + "; ".join(failures)
+        ) from cause
 
 
 def _manifest_link_type_hints(manifest: dict | None) -> dict[str, str]:
@@ -1344,8 +1356,8 @@ def install(
                 packs,
                 extensions,
             )
-        except BaseException:
-            _restore_snapshot(target, relative_paths, backup, snapshot)
+        except BaseException as error:
+            _restore_snapshot(target, relative_paths, backup, snapshot, error)
             raise
 
 
@@ -1415,8 +1427,8 @@ def uninstall(
             manifest_path.unlink()
             _prune_empty_parents(manifest_path, target)
             _update_registry(registry_path, registered_source, target, None, None)
-        except BaseException:
-            _restore_snapshot(target, relative_paths, backup, snapshot)
+        except BaseException as error:
+            _restore_snapshot(target, relative_paths, backup, snapshot, error)
             raise
 
 

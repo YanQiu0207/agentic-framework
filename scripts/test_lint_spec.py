@@ -111,6 +111,28 @@ class LintSpecTest(unittest.TestCase):
             [], lint_spec.lint(FILLED_DESIGN, "design-code", DESIGN_TEMPLATE)
         )
 
+    def test_design_approval_is_required_only_for_coding(self) -> None:
+        for status in ("Draft", "In Review", "Archived"):
+            with self.subTest(status=status):
+                text = FILLED_DESIGN.replace("Approved", status)
+                errors = lint_spec.lint(text, "design-code", DESIGN_TEMPLATE)
+                self.assertTrue(any("Approved" in e for e in errors))
+                self.assertEqual([], lint_spec.lint(text, "design-check", DESIGN_TEMPLATE))
+
+    def test_only_one_header_status_counts(self) -> None:
+        for field in (
+            "```md\n**状态**: Approved\n```",
+            "<!--\n**状态**: Approved\n-->",
+            "**状态**: Approved\n**状态**: Draft",
+            "**状态**:\nApproved",
+            "## 正文\n**状态**: Approved",
+        ):
+            with self.subTest(field=field):
+                text = FILLED_DESIGN.replace("**状态**: Approved", field)
+                self.assertTrue(lint_spec.lint(text, "design-code", DESIGN_TEMPLATE))
+        text = "<!--\n**状态**: Draft\n-->\n" + FILLED_DESIGN
+        self.assertEqual("Approved", lint_spec.parse_status(text + "\n**状态**: Draft"))
+
     def test_design_change_table_required(self) -> None:
         """§4.4 只写散文、没有改动清单表格时拦下。"""
         design = FILLED_DESIGN.replace(
@@ -217,6 +239,7 @@ class LintSpecTest(unittest.TestCase):
 cron 拉起 Python 脚本，逐项探测后写报告。
 """
         self.assertEqual([], lint_spec.lint(spec, "code", QUICK_TEMPLATE))
+        self.assertTrue(lint_spec.lint(spec, "design-code", QUICK_TEMPLATE))
 
     def test_missing_file_returns_cli_error(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -7,7 +7,13 @@ description: 需求澄清。问题、范围或验收标准不清，或标准流�
 
 # 需求澄清
 
+框架脚本使用 Python 3。Windows 将示例中的 `python3` 换成 `py -3`，项目已有的验证命令保持原样。
+
+在 Codex 中，调用 `codebase-researcher` 时按 [Codex 只读派发](../workflow-code-review/reference/codex-readonly.md) 执行。
+
 调研前加载 [project-knowledge](../project-knowledge/SKILL.md)。按 §3.1～§3.2 从 `openspec/index.md` 定向读取项目知识；涉及领域语义时先按 §3.4 读取共享模型，已有调研确认不能代替本会话的模型读取。按 §3.5 输出回执，在结果中说明采用依据。
+
+调研明确目标模块后、提出技术约束相关问题前按 [Overlay 规范发现](../workflow-code-generation/reference/execution-setup.md#overlay-规范发现) 核对目标模块的适用约束。
 
 加载 `bp-decision-interview`，只问无法查证且影响需求的取舍。每轮说明阶段与目标，独立问题可分组编号，依赖未决答案的问题后置。复用已确认内容；遇到矛盾、遗漏或只有解法的请求（如「加缓存」），追问谁在什么场景遇到什么问题、怎样才算解决。等用户确认后再写，确认需求不代表批准设计或实现。
 
@@ -15,7 +21,16 @@ description: 需求澄清。问题、范围或验收标准不清，或标准流�
 
 - 简单修复、配置或单点调整符合 `workflow-code-generation` 步骤 1 的轻量条件时，不建 Proposal。澄清行为和验收标准后结束，有实现请求才交回编码入口路由。
 - 标准流程复用已确认的 Change 和 `proposal.md`，只补缺项。仅讨论或未获写入授权时，下列步骤只讨论，不创建或修改文件。
-- 新建 Change 时，运行 `python <agent-config-dir>/scripts/suggest_ticket_number.py openspec/changes/archive`，展示推荐值，等用户确认纯数字工单号和唯一的小写 kebab-case 名称。在 `openspec/changes/<ticket>-<change-name>/` 下用 `cp` 复制 [Proposal 模板](reference/proposal_template.md) 为 `proposal.md`，不得覆盖已有文件。
+- 新建 Change 时，运行 `python3 <agent-config-dir>/scripts/suggest_ticket_number.py openspec/changes/archive`，展示推荐值，等用户确认纯数字工单号和唯一的小写 kebab-case 名称。在 `openspec/changes/<ticket>-<change-name>/` 下用 `cp` 复制 [Proposal 模板](reference/proposal_template.md) 为 `proposal.md`，不得覆盖已有文件。
+
+### 当前职能与需求归属
+
+分析前从会话和 `AGENTS.md`／`CLAUDE.md` 确定用户当前职能；用户明确指定的职能优先。先结合完整关联需求、图片、配置表和已有实现，将需求及疑问区分为当前职能、其他研发职能和策划配置职责。无法明确分类的事项默认归当前职能，继续调研和推进，不以归属不明为由搁置。
+
+- 服务端通常负责权威状态、业务校验、持久化、结算和协议契约；客户端通常负责界面交互、展示排序及基于已有数据的本地选择计算；策划负责规则、数值和配置内容。以既有职责和实际影响为依据，不能仅按功能名称分类。
+- 一个功能可拆成多方职责。例如一键上阵由客户端选阵、排序和计算养成度，服务端校验归属、重复和容量等合法性，策划提供排序规则与解锁配置；不能将整项全部归给服务端，也不能因客户端负责选阵而省略服务端校验。
+- 其他职能的实现细节作为协作项记录；只有影响当前职能的业务规则、数据或接口契约时才继续澄清，不自动成为当前职能的阻塞项。已有算法由负责该功能的一方核对，不能把可通过代码查明的问题转问策划。
+- 输出前区分已确认规则、材料推定、实现核对项和策划待决项，标明影响当前职能的关键归属与依据。普通问答简述即可，不强制生成职责表或启动完整访谈。
 
 ## Step 1：核实现状
 

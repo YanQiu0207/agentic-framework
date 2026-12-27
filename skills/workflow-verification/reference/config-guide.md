@@ -101,7 +101,7 @@ Native 内容主体默认跳过项目根下未版本化的 `.codex/`、`.claude/
 
 | 你的脚本怎么表达结果 | 选哪类 | 例子 |
 | --- | --- | --- |
-| 返回退出码（0 过 / 非 0 不过） | `exit_code` | `python scripts/check_csproj.py` 校验 .cs 都进了 .csproj |
+| 返回退出码（0 过 / 非 0 不过） | `exit_code` | `python3 scripts/check_csproj.py` 校验 .cs 都进了 .csproj |
 | 输出违规行（每行一处，可基线对比） | `forbid_pattern` | 脚本打印每个越界 import 的「文件路径:内容」 |
 | 输出一个数字（可基线对比方向） | `count` + `metric: stdout_int` | 脚本算出循环复杂度总分，要求不增加 |
 
@@ -109,7 +109,7 @@ Native 内容主体默认跳过项目根下未版本化的 `.codex/`、`.claude/
 
 ```jsonc
 { "name": "C-arch-boundary", "type": "exit_code",
-  "command": "python scripts/check_arch.py", "expect_code": 0 }
+  "command": "python3 scripts/check_arch.py", "expect_code": 0 }
 ```
 
 脚本约定：
@@ -123,9 +123,9 @@ Native 内容主体默认跳过项目根下未版本化的 `.codex/`、`.claude/
 
 ```bash
 # 改动前采基线（只记录 baseline_aware check 的「值」）
-python <skill-dir>/scripts/verify.py --save-baseline .agentic-framework/verify/baseline.json
+python3 <skill-dir>/scripts/verify.py --save-baseline .agentic-framework/verify/baseline.json
 # 改动后验证并对比
-python <skill-dir>/scripts/verify.py --baseline .agentic-framework/verify/baseline.json
+python3 <skill-dir>/scripts/verify.py --baseline .agentic-framework/verify/baseline.json
 ```
 
 - `forbid_pattern`：按出现次数比，只对**超出基线的新增命中**判 fail。
@@ -150,33 +150,33 @@ python <skill-dir>/scripts/verify.py --baseline .agentic-framework/verify/baseli
 
 ```bash
 # 有 verify.config.json
-python <skill-dir>/scripts/verify.py \
+python3 <skill-dir>/scripts/verify.py \
   --baseline <repo-root>/.agentic-framework/verify/baseline.json \
   --diff-base <base_sha>
 
 # 无 verify.config.json
-python <skill-dir>/scripts/verify.py --diff-base <base_sha>
+python3 <skill-dir>/scripts/verify.py --diff-base <base_sha>
 ```
 
 命中时返回 `1`，交付前必须二选一：
 
 ```bash
 # 方案 1：补文档 / 任务 / ADR 后重跑（有 config）
-python <skill-dir>/scripts/verify.py \
+python3 <skill-dir>/scripts/verify.py \
   --baseline <repo-root>/.agentic-framework/verify/baseline.json \
   --diff-base <base_sha>
 
 # 方案 1：补文档 / 任务 / ADR 后重跑（无 config）
-python <skill-dir>/scripts/verify.py --diff-base <base_sha>
+python3 <skill-dir>/scripts/verify.py --diff-base <base_sha>
 
 # 方案 2：确实无需更新时写明原因（有 config）
-python <skill-dir>/scripts/verify.py \
+python3 <skill-dir>/scripts/verify.py \
   --baseline <repo-root>/.agentic-framework/verify/baseline.json \
   --diff-base <base_sha> \
   --spec-drift-reason "仅修复脚本输出编码，不改变需求、任务拆解或架构决策"
 
 # 方案 2：确实无需更新时写明原因（无 config）
-python <skill-dir>/scripts/verify.py \
+python3 <skill-dir>/scripts/verify.py \
   --diff-base <base_sha> \
   --spec-drift-reason "仅修复脚本输出编码，不改变需求、任务拆解或架构决策"
 ```

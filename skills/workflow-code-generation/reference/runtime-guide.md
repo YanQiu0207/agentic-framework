@@ -9,8 +9,8 @@
 
 | 宿主 | Harness 声明 | Adapter 命令 |
 | --- | --- | --- |
-| Codex | `<framework-root>/harness/capabilities/codex.json` | `python <framework-root>/scripts/codex_adapter.py` |
-| Claude Code | `<framework-root>/harness/capabilities/claude-code.json` | `python <framework-root>/scripts/claude_code_adapter.py` |
+| Codex | `<framework-root>/harness/capabilities/codex.json` | `python3 <framework-root>/scripts/codex_adapter.py` |
+| Claude Code | `<framework-root>/harness/capabilities/claude-code.json` | `python3 <framework-root>/scripts/claude_code_adapter.py` |
 
 3. 在业务副作用前调用 `workflow_control.py <tasks.md> init-run`，传入 `.agentic-framework/runs/<run-id>`、Spec、`AGENTS.md`、当前 Skill、Harness 声明与 Adapter 命令。冻结规则输入和完整 Task Plan，生成 Run Context、Journal 并通过启动能力门后，才允许 dispatch。
 4. `--required-capability` 只声明任务确实依赖的能力。Adapter 只探测能力，不启动 Agent；可选能力不支持时记录既有降级模式，不能当作 Adapter 缺失。受信 Adapter 缺失、执行失败或必需能力不支持时停止，禁止用临时脚本伪造结果。

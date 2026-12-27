@@ -739,6 +739,32 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(original_manifest, manifest_path.read_bytes())
         self.assertEqual(original_target, _readlink_target(managed))
 
+    def test_rollback_restores_files_when_link_restore_fails(self) -> None:
+        target = self.root / "target"
+        backup = self.root / "backup"
+        state = ".agentic-framework/extensions/company-standards.json"
+        link = ".codex/skills/std-company-python"
+        (backup / state).parent.mkdir(parents=True)
+        (backup / state).write_text("original", encoding="utf-8")
+        (target / state).parent.mkdir(parents=True)
+        (target / state).write_text("new", encoding="utf-8")
+        snapshot = {
+            link: ("directory_link", str(self.root / "overlay")),
+            state: ("file", None),
+        }
+        with mock.patch.object(Path, "symlink_to", side_effect=OSError("denied")):
+            with self.assertRaisesRegex(
+                OSError, "simulated failure; rollback incomplete.*std-company-python"
+            ):
+                installer._restore_snapshot(
+                    target,
+                    {link, state},
+                    backup,
+                    snapshot,
+                    OSError("simulated failure"),
+                )
+        self.assertEqual("original", (target / state).read_text(encoding="utf-8"))
+
     def test_v1_skill_tree_create_failure_restores_copied_tree(self) -> None:
         self._require_symlinks()
         target = self.root / "target"
