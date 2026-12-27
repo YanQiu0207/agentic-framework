@@ -15,7 +15,7 @@ Overlay：{校验通过的适用条款与来源}
 
 ## Reviewer 提示模板
 
-派发前固定范围与内容主体。Native 用受信框架 `scripts/native_subject.py` 的 `compute_subject_id`，基准与交付门一致（Git 固定提交，SVN 工作副本根 revision）；启用 Verify 时须与本次报告一致。Runtime 传真实 Run Context。
+派发前按[本地目录配置指南](../../workflow-verification/reference/config-guide.md#本地目录排除local_exclude_dirs)完成内容覆盖预检，再固定范围与内容主体。Native 用受信框架 `scripts/native_subject.py` 的 `compute_subject_id`，基准与交付门一致（Git 固定提交，SVN 工作副本根 revision）；启用 Verify 时须与本次报告一致。Runtime 传真实 Run Context。
 
 ```text
 在指定维度内审查变更。其他维度的线索只写一行 handoff note。

@@ -55,10 +55,44 @@ CP936 首次用例错误地比较 `sys.stdout.encoding == "cp936"`，实测 Pyth
 | `py -3 scripts/lint_skill_graph.py` | 0 | `skills=33 commands=19 agents=17`，`errors=0 warnings=0` |
 | `git diff --check` | 0 | 无差异空白错误 |
 
-知识已同步至安装模块现有概览、接口及验证地图。独立只读调研核对了调用链与旧状态兼容；它不是最终代码审核。最终审核原始回答及机器报告保存在 `.agentic-framework/review/2062/`，由只读审查进程生成，主编排方仅原样保存。未运行 Verify，不声明 Runtime、Trust Gate 或对模型加载的宿主级硬隔离；未修改用户项目或外部 Overlay。
+知识已同步至安装模块现有概览、接口及验证地图。独立只读调研核对了调用链与旧状态兼容；它不是最终代码审核。最终审核尚未启动，后续由只读审查进程生成原始回答及机器报告，主编排方仅原样保存到 `.agentic-framework/review/2062/`。未运行 Verify，不声明 Runtime、Trust Gate 或对模型加载的宿主级硬隔离；未修改用户项目或外部 Overlay。
 
 ## 审核主体隔离
 
-主目录内容指纹校验返回 `subject_coverage_incomplete`。实际 `capture_subject` 的限制为 `.artifacts/public-ab-20261213/quix/` 和 `.artifacts/v2/{accept,check,eval,model}/` 的 `unexpanded_directory_inputs`；诊断原文保存在主目录 `.agentic-framework/review/2062/subject-main-diagnostic.json`。本任务不修改这些既有目录，不放宽输入覆盖或排除配置。
+主目录内容指纹校验返回 `subject_coverage_incomplete`。实际 `capture_subject` 的限制为 `.artifacts/public-ab-20261213/quix/` 和 `.artifacts/v2/{accept,check,eval,model}/` 的 `unexpanded_directory_inputs`；诊断原文保存在主目录 `.agentic-framework/review/2062/subject-main-diagnostic.json`。首次诊断时尚未取得配置维护授权，因此保留既有目录和排除配置；这不是问题已经修复的结论。
 
-最终审核和交付门改在同一 Git 仓库的干净集成 Worktree 执行，绑定相同固定基线 `1141da1` 与最终提交内容。主目录中新出现的无关未跟踪文件 `docs/pstack自学指南.md` 不纳入本任务提交，亦不删除或改写。不把隔离 Worktree 的交付检查表述为主目录指纹校验通过。
+当时先在同一 Git 仓库的干净集成 Worktree 复核，绑定相同固定基线 `1141da1`，定向回归 `106 passed in 59.12s`；尚未获得最终首审报告。主目录中新出现的无关未跟踪文件 `docs/pstack自学指南.md` 不纳入本任务提交，亦不删除或改写。不把隔离 Worktree 的检查表述为主目录指纹校验通过。
+
+## 用户追加的 Task 2：精确配置维护与诊断
+
+老板后续明确要求「修改下相关技能和代码，消除这个问题，不要重复犯错」。按已更新并批准的任务范围，在独立分支 `fix/2062-local-input-preflight`、基线 `935f372` 中实施：
+
+- 本项目 `verify.config.json` 仅把 `.artifacts` 追加到已有 `local_exclude_dirs`。未改任何 `checks`、默认目录、指纹算法、基线或真实 `.artifacts` 内容；没有排除所有点目录。
+- `SubjectError` 增加可选诊断文本；`compute_subject_id` 使用本次捕获的限制，`require_same_subject` 使用现有比较结果的限制。两条路径保留 `code == "subject_coverage_incomplete"` 与失败关闭，不重新捕获或另算主体。
+- 配置指南集中维护实现／Review 前预检、未知目录核实和受控维护要求，交付及评审入口只引用；故障沉淀到项目 Issue，不写公共知识库。
+
+### 同入口红绿
+
+```powershell
+py -3 -m pytest scripts/test_native_subject.py -q -k "artifact_coverage_requires_explicit_policy"
+```
+
+1. 新用例加入后、诊断增强前：退出码 1，`2 failed, 70 deselected in 6.13s`。真实隔离嵌套 Git 仓库已复现覆盖失败，但 compute／compare 两条异常均只显示泛化码，缺少已捕获的 `unexpanded_directory_inputs:.artifacts/eval/`。
+2. 增强诊断后同入口：退出码 0，`2 passed, 70 deselected in 13.94s`。用例同时确认显式配置前失败、配置后覆盖完整，本地产物变化不影响主体，未声明 `.github` 变化仍改变主体。
+
+### 保护边界与主目录复核责任
+
+扩展已有 Git／SVN 参数化测试，验证 `.artifacts` 剪枝不隐藏 tracked 或 required 输入；新增固定 Git 基准路径退出索引后仍纳入主体的用例。所有测试均在隔离临时仓库运行，不在真实主目录创建、删除或改写产物。
+
+最终原主目录 `capture_subject` 及原 5 项限制消失的证据，由主编排方集成本提交后复核。此处不把独立 Worktree 或临时夹具结果冒充该项结果；配置策略改变后须重新绑定最终 Review 主体，旧指纹和报告不能沿用。未运行 Verify，未创建或重采基线。
+
+### Task 2 最终定向检查
+
+| 命令／检查 | 退出码 | 实际结果 |
+| --- | --- | --- |
+| `py -3 -m pytest scripts/test_native_subject.py -q` | 0 | `72 passed in 154.04s`，含真实 Git／SVN 保护用例，无跳过 |
+| `py -3 scripts/lint_skill_graph.py` | 0 | `skills=33 commands=19 agents=17`，`errors=0 warnings=0` |
+| `git diff --check` | 0 | 无差异空白错误 |
+| 对比 `git show 935f372:verify.config.json` 与当前配置 JSON | 0 | `local_exclude_dirs` 恰为原列表追加 `.artifacts`；其余全部字段及 `checks` 相等 |
+
+新增／扩展测试复用了原有 `repository`、`local_workspace` 和 Git／SVN 命令夹具，不新增指纹或枚举实现。最终主目录复验和统一首审仍由主编排方处理；以上不是正式 Verify、最终 Review 或交付门结论。

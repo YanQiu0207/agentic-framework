@@ -27,6 +27,14 @@
 | `openspec/specs/backend/framework/install-agentic-framework/overview.md` | 修改 | 当前安装与查询合同 |
 | `openspec/specs/backend/framework/install-agentic-framework/interfaces.md` | 修改 | `tags`、`--tag` 接口 |
 | `openspec/specs/backend/framework/install-agentic-framework/verification.md` | 修改 | 隔离 CLI 正反例复跑入口 |
+| `verify.config.json` | 修改 | 经授权只在本项目列表追加 `.artifacts`，保留既有检查 |
+| `scripts/native_subject.py` | 修改 | 不完整覆盖错误附带限制路径，保持分类码和拒绝行为 |
+| `scripts/test_native_subject.py` | 修改 | 嵌套仓库正反例及点目录、tracked／base／required 输入保护 |
+| `skills/workflow-verification/reference/config-guide.md` | 修改 | 唯一维护实现／Review 前预检及受控配置维护规则 |
+| `skills/workflow-code-generation/reference/delivery-guide.md` | 修改 | 接线预检规则 |
+| `skills/workflow-code-review/reference/reviewer-prompts.md` | 修改 | 接线审核主体覆盖预检 |
+| `openspec/issues/local-artifact-subject-coverage.md` | 新增 | 已复现故障、修复边界和复跑方式 |
+| `openspec/issues/index.md` | 修改 | 接入已验证故障索引 |
 | 本 Change 的 `delivery.md` | 新增 | 提交清单、QA 点与审核顺序 |
 | 本 Change 的 `evidence.md` | 新增 | 红绿、测试及环境证据 |
 
@@ -42,15 +50,19 @@
 - 旧安装缺少 tag 时查询提示迁移；源清单未补齐时刷新失败但不破坏原状态；补齐后刷新与普通重装均恢复查询；未迁移旧安装仍可卸载并保留源。
 - 7 个入口明确指定阶段 tag，再匹配实现文件后缀；Java 双规范不绕过筛选；设计评审第 2 阶段仍不接收额外规则。
 - CP936 宿主在关闭 UTF-8 模式时，仍可通过显式 UTF-8 子进程参数处理中文项目路径、JSON 和含中文路径的错误。
+- `.gitignore` 已忽略但未显式排除的嵌套产物仓库仍造成不完整覆盖；新增诊断保留错误码并显示实际限制路径，精确声明后恢复。
+- 项目配置只增加 `.artifacts`；未声明 `.github`、已跟踪、固定基准和显式必需输入仍参与主体，不修改任何检查、默认排除或基线。
 
 ## 审核顺序
 
-1. 契约与配置：先读本 Change 的 `proposal.md`、`design.md` 和 Delta，核对 tag 选择、无匹配、旧清单迁移与卸载兼容。
-2. 核心实现：读安装器 `_skill_tags`、`_load_extension`、`_validate_extension_state`、`validate_extensions` 和 `main`，重点检查完整校验先于过滤、互斥参数、持久化快照与只读性。
-3. 调用方：读统一规范发现、7 个 Workflow 和委派指南，核对阶段选择先于 Skill 内容读取、后缀交集及已有隔离要求。
-4. 测试：读安装测试新增用例与 Profile 合同，核对真实 CLI、快照对照、旧状态和 CP936 正反例；执行 `evidence.md` 中的命令。
-5. 使用与知识：对照 README、安装模块概览、接口及验证地图，核对用户升级步骤、可复跑路径和已验证边界。
+1. 契约与配置：先读本 Change 的 `proposal.md`、`design.md` 和 Delta，核对 tag 选择、无匹配、旧清单迁移与卸载兼容；核对追加配置维护授权及 `verify.config.json` 只有精确目录变化。
+2. 核心实现：读安装器 `_skill_tags`、`_load_extension`、`_validate_extension_state`、`validate_extensions` 和 `main`，重点检查完整校验先于过滤、互斥参数、持久化快照与只读性；再读 `SubjectError` 与两个覆盖失败分支，确认只增强诊断。
+3. 调用方：读统一规范发现、7 个 Workflow 和委派指南，核对阶段选择先于 Skill 内容读取、后缀交集及已有隔离要求；预检规则只维护在配置指南，交付与审核入口只引用。
+4. 测试：读安装测试新增用例与 Profile 合同，核对真实 CLI、快照对照、旧状态和 CP936 正反例；读 Native 主体测试，核对未声明嵌套仓库失败、显式配置恢复与保护输入变化；执行 `evidence.md` 中的命令。
+5. 使用与知识：对照 README、安装模块概览、接口、验证地图及新增 Issue，核对用户升级步骤、可复跑路径和已验证边界。
 
 ## 知识影响与交付边界
 
 新增契约已同步到安装模块的现有长期文档，不另建公共知识条目。只有本地确定性查询与流程声明属于本次验证范围；没有改造宿主技能执行器，也不声称所有模型调用都受到硬隔离。正式 Verify、最终 Review、归档和交付门由主编排方按实际结果处理。
+
+主目录覆盖问题按老板后续明确授权，追加为 Task 2 的配置维护与诊断任务；不改写首次未获维护授权时的诊断历史，不删除真实产物，不重采基线。隔离验证不代替集成后原主目录的覆盖复查。

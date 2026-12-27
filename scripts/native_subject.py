@@ -45,8 +45,8 @@ TASK_METADATA_FIELDS = ("状态", "attempts", "control_stage")
 class SubjectError(Exception):
     """A safe, classified failure to obtain or compare complete input evidence."""
 
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
+    def __init__(self, code: str, detail: str = "") -> None:
+        super().__init__(f"{code}: {detail}" if detail else code)
         self.code = code
 
 
@@ -618,7 +618,9 @@ def compute_subject_id(
         backend=backend,
     )
     if not capture["complete"]:
-        raise SubjectError("subject_coverage_incomplete")
+        raise SubjectError(
+            "subject_coverage_incomplete", "; ".join(capture["limitations"])
+        )
     return capture["subject_id"]
 
 
@@ -665,7 +667,9 @@ def require_same_subject(before: dict[str, Any], after: dict[str, Any]) -> None:
     """Reject changed content or coverage rather than reusing a stale result."""
     comparison = compare_subjects(before, after)
     if not comparison["complete"]:
-        raise SubjectError("subject_coverage_incomplete")
+        raise SubjectError(
+            "subject_coverage_incomplete", "; ".join(comparison["limitations"])
+        )
     if not comparison["unchanged"]:
         raise SubjectError("subject_changed")
 

@@ -40,11 +40,20 @@ def test_local_directories_pruned_but_other_dot_inputs_survive(
         "verify.config.json",
         json.dumps(
             {
-                "local_exclude_dirs": ["local/cache/", "local\\cache"],
+                "local_exclude_dirs": [
+                    "local/cache/",
+                    "local\\cache",
+                    ".artifacts",
+                ],
             }
         ),
     )
-    for name in (".codex/a.py", ".claude/a.py", "local/cache/a.py"):
+    for name in (
+        ".codex/a.py",
+        ".claude/a.py",
+        "local/cache/a.py",
+        ".artifacts/a.py",
+    ):
         write(root, name, "local state")
     keep = write(root, ".github/workflow.yml", "project input")
     walked = []
@@ -59,24 +68,36 @@ def test_local_directories_pruned_but_other_dot_inputs_survive(
     before = capture(root, base, **kwargs)
     assert before["complete"], before["limitations"]
     assert before["coverage_policy"]["local_exclude_dirs"] == [
+        ".artifacts",
         ".claude",
         ".codex",
         "local/cache",
     ]
-    assert not {".codex", ".claude", "local/cache"}.intersection(walked)
-    for name in (".codex/a.py", ".claude/a.py", "local/cache/a.py"):
+    assert not {".codex", ".claude", "local/cache", ".artifacts"}.intersection(
+        walked
+    )
+    for name in (
+        ".codex/a.py",
+        ".claude/a.py",
+        "local/cache/a.py",
+        ".artifacts/a.py",
+    ):
         write(root, name, "changed state")
     assert capture(root, base, **kwargs)["subject_id"] == before["subject_id"]
     keep.write_text("changed input", encoding="utf-8")
     assert capture(root, base, **kwargs)["subject_id"] != before["subject_id"]
 
 
-@pytest.mark.parametrize("directory", [".codex", "local-cache"])
+@pytest.mark.parametrize("directory", [".codex", "local-cache", ".artifacts"])
 def test_local_directory_tracked_files_remain_inputs(
     local_workspace, directory
 ):
     root, base, kwargs = local_workspace
-    write(root, "verify.config.json", '{"local_exclude_dirs":["local-cache"]}')
+    write(
+        root,
+        "verify.config.json",
+        '{"local_exclude_dirs":["local-cache",".artifacts"]}',
+    )
     target = write(root, directory + "/input.py", "tracked input")
     if kwargs:
         command(root, "svn", "add", directory)
@@ -89,16 +110,81 @@ def test_local_directory_tracked_files_remain_inputs(
     assert capture(root, base, **kwargs)["subject_id"] != before["subject_id"]
 
 
-def test_local_directory_explicit_tree_remains_input(local_workspace):
+@pytest.mark.parametrize("directory", [".claude", ".artifacts"])
+def test_local_directory_explicit_tree_remains_input(
+    local_workspace, directory
+):
     root, base, kwargs = local_workspace
-    target = write(root, ".claude/tree/input.py", "required input")
-    required = [".claude"]
+    write(root, "verify.config.json", '{"local_exclude_dirs":[".artifacts"]}')
+    target = write(root, directory + "/tree/input.py", "required input")
+    required = [directory]
     before = capture(root, base, required_inputs=required, **kwargs)
     assert before["complete"], before["limitations"]
-    assert ".claude/tree/input.py" in {e["path"] for e in before["entries"]}
+    assert directory + "/tree/input.py" in {
+        e["path"] for e in before["entries"]
+    }
     target.write_text("changed required input", encoding="utf-8")
     after = capture(root, base, required_inputs=required, **kwargs)
     assert after["subject_id"] != before["subject_id"]
+
+
+@pytest.mark.parametrize("operation", ["compute", "compare"])
+def test_local_artifact_coverage_requires_explicit_policy(
+    repository, operation
+):
+    base = head(repository)
+    write(repository, ".gitignore", ".artifacts/\n")
+    nested = repository / ".artifacts/eval"
+    nested.mkdir(parents=True)
+    command(nested, "git", "init")
+    target = write(nested, "input.py", "local artifact")
+    before = capture(repository, base)
+    limitation = "unexpanded_directory_inputs:.artifacts/eval/"
+    assert not before["complete"]
+    assert limitation in before["limitations"]
+    with pytest.raises(native_subject.SubjectError) as failure:
+        if operation == "compute":
+            native_subject.compute_subject_id(repository, base)
+        else:
+            native_subject.require_same_subject(before, before)
+    assert failure.value.code == "subject_coverage_incomplete"
+    assert limitation in str(failure.value)
+    write(
+        repository,
+        "verify.config.json",
+        '{"local_exclude_dirs":[".artifacts"]}',
+    )
+    after = capture(repository, base)
+    assert after["complete"], after["limitations"]
+    assert (
+        native_subject.compute_subject_id(repository, base)
+        == after["subject_id"]
+    )
+    target.write_text("changed local artifact", encoding="utf-8")
+    assert capture(repository, base)["subject_id"] == after["subject_id"]
+    keep = write(repository, ".github/workflow.yml", "project input")
+    included = capture(repository, base)
+    assert ".github/workflow.yml" in {e["path"] for e in included["entries"]}
+    keep.write_text("changed project input", encoding="utf-8")
+    assert capture(repository, base)["subject_id"] != included["subject_id"]
+
+
+def test_local_directory_fixed_base_file_remains_input(repository):
+    write(
+        repository,
+        "verify.config.json",
+        '{"local_exclude_dirs":[".artifacts"]}',
+    )
+    target = write(repository, ".artifacts/input.py", "base input")
+    command(repository, "git", "add", "-f", ".artifacts/input.py")
+    command(repository, "git", "commit", "-m", "base artifact input")
+    base = head(repository)
+    command(repository, "git", "rm", "--cached", ".artifacts/input.py")
+    before = capture(repository, base)
+    assert before["complete"], before["limitations"]
+    assert ".artifacts/input.py" in {e["path"] for e in before["entries"]}
+    target.write_text("changed base input", encoding="utf-8")
+    assert capture(repository, base)["subject_id"] != before["subject_id"]
 
 
 def test_local_directory_policy_does_not_hide_same_named_file(local_workspace):

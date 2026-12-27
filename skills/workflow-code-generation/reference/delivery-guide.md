@@ -10,7 +10,7 @@ Verify 是否执行统一按主 Skill 步骤 1.5；本指南完整 Verify、基�
 
 轻量及标准路径在最终 Review 前执行：
 
-1. 完成实现与定向反馈后，先运行低成本结构检查，例如 `git diff --check`；适用时检查 Skill 引用或任务状态一致性。检查失败先修复，不将静态检查冒充正式 Verify。
+1. 按[本地目录配置指南](../../workflow-verification/reference/config-guide.md#本地目录排除local_exclude_dirs)完成实现与 Review 前内容覆盖预检。完成实现与定向反馈后，先运行低成本结构检查，例如 `git diff --check`；适用时检查 Skill 引用或任务状态一致性。检查失败先修复，不将静态检查冒充正式 Verify。
 2. 核对修改范围，收口已知的 Change 文档、规格关联、知识影响说明及可提前完成的文档更新；按下方「使用文档与核心流程验收」完成适用检查，未达成的验收不得提前勾选。
 3. 按原流程执行定向测试、前端验证、最终 Review 和后续交付步骤；仅在启用时执行正式完整 Verify。检查分类与证据边界以 `workflow-verification` 的「开发反馈与正式验证」为准。
 
